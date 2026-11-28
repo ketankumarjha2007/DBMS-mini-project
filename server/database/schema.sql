@@ -171,7 +171,7 @@ CREATE TABLE registrations (
     event_id INT NOT NULL,
     student_id INT NOT NULL,
     registration_token VARCHAR(64) NOT NULL UNIQUE,
-    qr_code_url VARCHAR(255) DEFAULT NULL,
+    qr_code_url MEDIUMTEXT DEFAULT NULL,
     status ENUM('confirmed', 'cancelled', 'waitlisted') NOT NULL DEFAULT 'confirmed',
     registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     cancelled_at TIMESTAMP NULL DEFAULT NULL,

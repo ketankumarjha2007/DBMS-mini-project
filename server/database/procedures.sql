@@ -12,7 +12,7 @@ CREATE PROCEDURE sp_register_student_for_event(
     IN p_event_id INT,
     IN p_student_id INT,
     IN p_token VARCHAR(64),
-    IN p_qr_url VARCHAR(255),
+    IN p_qr_url MEDIUMTEXT,
     OUT p_registration_id INT,
     OUT p_status_code VARCHAR(32),
     OUT p_message VARCHAR(255)
