@@ -1,19 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, Calendar, Tag, Building, X } from 'lucide-react';
+import { Search, Calendar, Filter, MapPin, Users, ArrowRight, Tag, SlidersHorizontal, Sparkles } from 'lucide-react';
 import api from '../api/axios';
 import EventCard from '../components/common/EventCard';
 
 const EventsExplorerPage = () => {
   const [events, setEvents] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [clubs, setClubs] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedClub, setSelectedClub] = useState('');
-  const [tab, setTab] = useState('upcoming'); // 'upcoming', 'all', 'past'
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [tab, setTab] = useState('upcoming'); // 'upcoming' | 'all' | 'past'
 
   useEffect(() => {
     fetchMetadata();
@@ -21,16 +21,16 @@ const EventsExplorerPage = () => {
 
   useEffect(() => {
     fetchEvents();
-  }, [search, selectedCategory, selectedClub, tab]);
+  }, [selectedClub, selectedCategory, tab]);
 
   const fetchMetadata = async () => {
     try {
-      const [catRes, clubRes] = await Promise.all([
-        api.get('/categories'),
-        api.get('/clubs')
+      const [clubRes, catRes] = await Promise.all([
+        api.get('/clubs'),
+        api.get('/categories')
       ]);
-      if (catRes.data.success) setCategories(catRes.data.categories);
-      if (clubRes.data.success) setClubs(clubRes.data.clubs);
+      if (clubRes.data.success) setClubs(clubRes.data.clubs || []);
+      if (catRes.data.success) setCategories(catRes.data.categories || []);
     } catch (e) {
       console.error(e);
     }
@@ -40,18 +40,14 @@ const EventsExplorerPage = () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (search) params.append('search', search);
-      if (selectedCategory) params.append('category', selectedCategory);
       if (selectedClub) params.append('club', selectedClub);
+      if (selectedCategory) params.append('category', selectedCategory);
       if (tab === 'upcoming') params.append('upcoming', 'true');
+      if (tab === 'past') params.append('status', 'completed');
 
       const res = await api.get(`/events?${params.toString()}`);
       if (res.data.success) {
-        let list = res.data.events;
-        if (tab === 'past') {
-          list = list.filter(e => new Date(e.event_date) < new Date());
-        }
-        setEvents(list);
+        setEvents(res.data.events || []);
       }
     } catch (e) {
       console.error(e);
@@ -60,91 +56,95 @@ const EventsExplorerPage = () => {
     }
   };
 
-  const resetFilters = () => {
-    setSearch('');
-    setSelectedCategory('');
-    setSelectedClub('');
-    setTab('upcoming');
-  };
+  const filteredEvents = events.filter(e => 
+    e.title?.toLowerCase().includes(search.toLowerCase()) ||
+    e.description?.toLowerCase().includes(search.toLowerCase()) ||
+    e.club_name?.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="space-y-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 bg-zinc-950 min-h-screen">
       
-      {/* Page Header */}
+      {/* Header */}
       <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-          Explore Campus Events
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Browse upcoming student club activities, hackathons, guest lectures, and cultural fests.
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-zinc-300 uppercase tracking-wider mb-2">
+          <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Campus Calendar</span>
+        </div>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">Explore Campus Events</h1>
+        <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+          Browse technical workshops, hackathons, guest lectures, and cultural events
         </p>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
-        <div className="flex flex-col md:flex-row items-center gap-3">
+      {/* Search & Filter Bar */}
+      <div className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-sm space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           
-          {/* Search Input */}
-          <div className="relative flex-1 w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          {/* Keyword Search */}
+          <div className="md:col-span-2 relative">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-3" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by event title, keywords, or club name..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/60 border border-slate-700/80 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-[#6957F5]"
+              placeholder="Search by event title, club or topic..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
             />
           </div>
 
-          {/* Club Dropdown */}
-          <div className="w-full md:w-56">
+          {/* Club Filter */}
+          <div>
             <select
               value={selectedClub}
               onChange={(e) => setSelectedClub(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-900/60 border border-slate-700/80 text-white text-xs focus:outline-none focus:border-[#6957F5]"
+              className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs focus:outline-none focus:border-zinc-500"
             >
-              <option value="">All Campus Clubs</option>
+              <option value="">All Clubs & Societies</option>
               {clubs.map(c => (
-                <option key={c.id} value={c.club_code}>{c.club_name}</option>
+                <option key={c.id} value={c.club_code || c.club_name}>
+                  {c.club_name}
+                </option>
               ))}
             </select>
           </div>
 
-          {/* Tab Filter */}
-          <div className="flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800 w-full md:w-auto shrink-0">
+          {/* Status Tabs */}
+          <div className="flex bg-zinc-950 p-1 rounded-xl border border-zinc-800">
             <button
               onClick={() => setTab('upcoming')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                tab === 'upcoming' ? 'bg-[#6957F5] text-white shadow' : 'text-slate-400 hover:text-white'
+              className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                tab === 'upcoming' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-white'
               }`}
             >
               Upcoming
             </button>
             <button
               onClick={() => setTab('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                tab === 'all' ? 'bg-[#6957F5] text-white shadow' : 'text-slate-400 hover:text-white'
+              className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                tab === 'all' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-white'
               }`}
             >
-              All Events
+              All
             </button>
             <button
               onClick={() => setTab('past')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                tab === 'past' ? 'bg-[#6957F5] text-white shadow' : 'text-slate-400 hover:text-white'
+              className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                tab === 'past' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-white'
               }`}
             >
-              Completed
+              Past
             </button>
           </div>
         </div>
 
-        {/* Category Pills Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-2 pb-1 text-xs no-scrollbar">
+        {/* Categories Chips */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+          <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider shrink-0 mr-1">Category:</span>
           <button
             onClick={() => setSelectedCategory('')}
-            className={`px-3 py-1 rounded-full text-xs shrink-0 font-medium transition ${
-              selectedCategory === '' ? 'bg-[#17B890] text-slate-950 font-bold' : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+            className={`px-3 py-1.5 rounded-lg text-xs transition shrink-0 ${
+              selectedCategory === '' ? 'bg-white text-zinc-950 font-semibold shadow-sm' : 'bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white'
             }`}
           >
             All Categories
@@ -153,50 +153,40 @@ const EventsExplorerPage = () => {
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.category_name)}
-              className={`px-3 py-1 rounded-full text-xs shrink-0 font-medium transition ${
-                selectedCategory === cat.category_name ? 'bg-[#17B890] text-slate-950 font-bold' : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+              className={`px-3 py-1.5 rounded-lg text-xs transition shrink-0 ${
+                selectedCategory === cat.category_name ? 'bg-white text-zinc-950 font-semibold shadow-sm' : 'bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white'
               }`}
             >
-              {cat.category_name} ({cat.event_count || 0})
+              {cat.category_name}
             </button>
           ))}
-
-          {(selectedCategory || selectedClub || search) && (
-            <button
-              onClick={resetFilters}
-              className="px-2.5 py-1 rounded-full text-xs text-red-400 hover:bg-red-500/10 shrink-0 flex items-center gap-1 transition"
-            >
-              <X className="w-3 h-3" />
-              <span>Reset Filters</span>
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Events Results Grid */}
+      {/* Events Listing */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <div key={i} className="glass-card rounded-2xl p-5 h-64 animate-pulse bg-slate-800/30" />
+          {[1, 2, 3, 4, 5, 6].map(n => (
+            <div key={n} className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 animate-pulse h-72" />
           ))}
         </div>
-      ) : events.length === 0 ? (
-        <div className="text-center py-20 glass-panel rounded-2xl border border-slate-800 space-y-3">
-          <Calendar className="w-12 h-12 text-slate-600 mx-auto" />
-          <h3 className="text-base font-bold text-white">No events match your search criteria</h3>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto">
-            Try adjusting your search terms or clearing the active category and club filters.
+      ) : filteredEvents.length === 0 ? (
+        <div className="p-16 text-center bg-zinc-900 rounded-2xl border border-zinc-800 space-y-3">
+          <Calendar className="w-10 h-10 text-zinc-600 mx-auto" />
+          <h3 className="text-base font-bold text-white">No Matching Events Found</h3>
+          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+            Try adjusting your search query, selecting another category, or clearing active filters.
           </p>
           <button
-            onClick={resetFilters}
-            className="px-4 py-2 rounded-xl bg-[#6957F5] text-white text-xs font-semibold"
+            onClick={() => { setSearch(''); setSelectedClub(''); setSelectedCategory(''); setTab('all'); }}
+            className="px-4 py-2 rounded-xl bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 transition"
           >
-            Clear Filters
+            Reset Filters
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {events.map(event => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredEvents.map(event => (
             <EventCard key={event.id} event={event} />
           ))}
         </div>

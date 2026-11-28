@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, CheckCircle2, XCircle, Calendar, MapPin, Users, AlertCircle, ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { CheckSquare, CheckCircle, XCircle, Clock, MapPin, Users, Calendar, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 
 const EventApprovalsPage = () => {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [rejectModal, setRejectModal] = useState({ open: false, eventId: null, title: '', reason: '' });
   const [actionLoading, setActionLoading] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
-  const [rejectModal, setRejectModal] = useState({ open: false, eventId: null, title: '', reason: '' });
 
   useEffect(() => {
     fetchPendingEvents();
@@ -19,7 +18,7 @@ const EventApprovalsPage = () => {
     try {
       const res = await api.get('/events?approval_status=pending');
       if (res.data.success) {
-        setEvents(res.data.events);
+        setEvents(res.data.events || []);
       }
     } catch (e) {
       console.error(e);
@@ -29,12 +28,12 @@ const EventApprovalsPage = () => {
   };
 
   const handleApprove = async (id, title) => {
-    if (!window.confirm(`Approve event "${title}" for student registrations?`)) return;
+    if (!window.confirm(`Approve event "${title}" for public student registration?`)) return;
     setActionLoading(true);
     try {
       const res = await api.patch(`/events/${id}/approve`);
       if (res.data.success) {
-        setFeedback({ text: res.data.message, type: 'success' });
+        setFeedback({ text: `Event "${title}" has been approved.`, type: 'success' });
         fetchPendingEvents();
       }
     } catch (err) {
@@ -44,15 +43,17 @@ const EventApprovalsPage = () => {
     }
   };
 
-  const handleRejectSubmit = async (e) => {
+  const handleReject = async (e) => {
     e.preventDefault();
+    if (!rejectModal.reason.trim()) return;
+
     setActionLoading(true);
     try {
       const res = await api.patch(`/events/${rejectModal.eventId}/reject`, {
-        reason: rejectModal.reason
+        rejection_reason: rejectModal.reason.trim()
       });
       if (res.data.success) {
-        setFeedback({ text: res.data.message, type: 'success' });
+        setFeedback({ text: `Event "${rejectModal.title}" was rejected.`, type: 'success' });
         setRejectModal({ open: false, eventId: null, title: '', reason: '' });
         fetchPendingEvents();
       }
@@ -67,82 +68,83 @@ const EventApprovalsPage = () => {
     <div className="space-y-6">
       
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold text-white">Event Moderation Queue</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Review club event proposals, verify venue allocations, and authorize student registrations
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-white">Event Proposal Moderation</h1>
+        <p className="text-xs text-zinc-400 mt-1">
+          Review, approve, or reject student club event submissions before public calendar listing
+        </p>
       </div>
 
       {feedback.text && (
         <div className={`p-4 rounded-xl text-xs flex items-center gap-2 ${
           feedback.type === 'success' 
-            ? 'bg-[#17B890]/15 border border-[#17B890]/30 text-[#17B890]' 
-            : 'bg-red-500/15 border border-red-500/30 text-red-400'
+            ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400' 
+            : 'bg-rose-500/10 border border-rose-500/20 text-rose-400'
         }`}>
-          {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+          {feedback.type === 'success' ? <CheckCircle className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
           <span>{feedback.text}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="p-12 text-center text-slate-400 text-xs">Loading pending submissions...</div>
+        <div className="p-12 text-center text-zinc-500 text-xs">Loading pending submissions...</div>
       ) : events.length === 0 ? (
-        <div className="p-16 text-center glass-panel rounded-2xl border border-slate-800 text-xs text-slate-400 space-y-3">
-          <ShieldCheck className="w-12 h-12 text-[#17B890] mx-auto" />
-          <h3 className="text-sm font-bold text-white">All Event Proposals Cleared!</h3>
-          <p className="max-w-sm mx-auto">There are no pending club event submissions awaiting administrative review.</p>
+        <div className="p-16 text-center bg-zinc-900 rounded-2xl border border-zinc-800 text-xs text-zinc-400 space-y-3">
+          <ShieldCheck className="w-10 h-10 text-emerald-400 mx-auto" />
+          <h3 className="text-base font-bold text-white">Moderation Queue Clear</h3>
+          <p className="text-zinc-500">There are no pending club event proposals awaiting review.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {events.map(ev => (
-            <div key={ev.id} className="glass-panel rounded-2xl p-6 border border-slate-700/80 shadow-xl flex flex-col justify-between space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {events.map((e) => (
+            <div key={e.id} className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 flex flex-col justify-between space-y-4 shadow-sm">
               <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#6957F5]/20 text-[#8B7DFC]">
-                    {ev.club_name}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-300 border border-zinc-700">
+                    {e.club_name}
                   </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                    Awaiting Approval
+                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                    Pending Review
                   </span>
                 </div>
 
-                <h3 className="text-base font-bold text-white">{ev.title}</h3>
-                <p className="text-xs text-slate-400 mt-2 line-clamp-3 leading-relaxed">{ev.description}</p>
+                <h3 className="text-lg font-bold text-white mt-1">{e.title}</h3>
+                <p className="text-xs text-zinc-400 mt-2 line-clamp-3 leading-relaxed">{e.description}</p>
 
-                <div className="mt-4 space-y-1.5 text-xs text-slate-300">
-                  <p className="flex items-center gap-2">
-                    <Calendar className="w-3.5 h-3.5 text-[#6957F5]" />
-                    <span>{new Date(ev.event_date).toLocaleDateString()} • {ev.start_time?.substring(0, 5)} - {ev.end_time?.substring(0, 5)}</span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <MapPin className="w-3.5 h-3.5 text-[#17B890]" />
-                    <span>{ev.venue_name} ({ev.building})</span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <Users className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Max Seating Capacity: {ev.max_capacity}</span>
-                  </p>
+                <div className="mt-4 pt-4 border-t border-zinc-800/80 space-y-2 text-xs text-zinc-400">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-3.5 h-3.5 text-zinc-500" />
+                    <span>{new Date(e.event_date).toLocaleDateString()} • {e.start_time?.substring(0, 5)} - {e.end_time?.substring(0, 5)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-zinc-500" />
+                    <span>{e.venue_name} ({e.building})</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Users className="w-3.5 h-3.5 text-zinc-500" />
+                    <span>Proposed Capacity: {e.max_capacity} Seats</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-800/80 flex items-center gap-3">
+              {/* Moderation Controls */}
+              <div className="pt-4 border-t border-zinc-800 flex items-center gap-2">
                 <button
-                  onClick={() => handleApprove(ev.id, ev.title)}
+                  onClick={() => handleApprove(e.id, e.title)}
                   disabled={actionLoading}
-                  className="flex-1 py-2.5 rounded-xl bg-[#17B890] hover:bg-[#139B78] text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg shadow-[#17B890]/20 transition disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-50"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle className="w-4 h-4" />
                   <span>Approve & Publish</span>
                 </button>
+
                 <button
-                  onClick={() => setRejectModal({ open: true, eventId: ev.id, title: ev.title, reason: '' })}
+                  onClick={() => setRejectModal({ open: true, eventId: e.id, title: e.title, reason: '' })}
                   disabled={actionLoading}
-                  className="px-4 py-2.5 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                  className="px-4 py-2.5 rounded-xl border border-zinc-700 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50"
                 >
-                  Reject
+                  <XCircle className="w-4 h-4" />
+                  <span>Reject</span>
                 </button>
               </div>
             </div>
@@ -150,33 +152,46 @@ const EventApprovalsPage = () => {
         </div>
       )}
 
-      {/* Reject Modal */}
+      {/* Rejection Modal */}
       {rejectModal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md glass-panel bg-[#0B132B] rounded-2xl p-6 border border-slate-700 space-y-4">
-            <h3 className="text-base font-bold text-white">Reject Event Proposal</h3>
-            <p className="text-xs text-slate-400">Specify why "{rejectModal.title}" is being rejected:</p>
-            <form onSubmit={handleRejectSubmit} className="space-y-4">
+          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+              <h3 className="text-sm font-bold text-white">Reject Event Proposal</h3>
+              <button 
+                onClick={() => setRejectModal({ open: false, eventId: null, title: '', reason: '' })}
+                className="text-zinc-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-zinc-400">
+              Rejecting <span className="font-semibold text-white">"{rejectModal.title}"</span>. Please provide a clear explanation for the club coordinator:
+            </p>
+
+            <form onSubmit={handleReject} className="space-y-4">
               <textarea
                 required
-                rows={3}
+                rows={4}
                 value={rejectModal.reason}
                 onChange={(e) => setRejectModal({ ...rejectModal, reason: e.target.value })}
-                placeholder="e.g. Venue capacity conflict or missing faculty approval..."
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-red-500"
+                placeholder="e.g. Venue scheduling conflict or insufficient academic planning..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
               />
+
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setRejectModal({ open: false, eventId: null, title: '', reason: '' })}
-                  className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white"
+                  className="px-3.5 py-2 rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-xs font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={actionLoading}
-                  className="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-bold"
+                  disabled={actionLoading || !rejectModal.reason.trim()}
+                  className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold transition disabled:opacity-50"
                 >
                   Confirm Rejection
                 </button>
@@ -185,7 +200,6 @@ const EventApprovalsPage = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };

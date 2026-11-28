@@ -118,6 +118,17 @@ const getMyRegistrations = async (req, res, next) => {
       [studentId]
     );
 
+    // Ensure every registration has a valid high-resolution QR pass data URL
+    for (let r of registrations) {
+      if (!r.qr_code_url || !r.qr_code_url.startsWith('data:image')) {
+        try {
+          r.qr_code_url = await generateQRCode(r.registration_token);
+        } catch (qrErr) {
+          console.error('Failed to generate QR for token:', r.registration_token, qrErr);
+        }
+      }
+    }
+
     return res.status(200).json({
       success: true,
       count: registrations.length,

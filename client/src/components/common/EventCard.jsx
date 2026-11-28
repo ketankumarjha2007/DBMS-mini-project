@@ -1,76 +1,63 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Clock, MapPin, Users, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Calendar, Clock, MapPin, Users, ArrowRight } from 'lucide-react';
 
 const EventCard = ({ event }) => {
-  const isFull = event.registered_count >= event.max_capacity;
-  const isPast = new Date(event.event_date) < new Date();
-  const seatsRemaining = Math.max(0, event.max_capacity - event.registered_count);
-  const fillPercentage = Math.min(100, Math.round((event.registered_count / event.max_capacity) * 100));
-
-  const formattedDate = new Date(event.event_date).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  });
+  const registeredCount = parseInt(event.registered_count || 0, 10);
+  const maxCapacity = parseInt(event.max_capacity || 100, 10);
+  const seatsRemaining = Math.max(0, maxCapacity - registeredCount);
+  const fillPercentage = Math.min(100, Math.round((registeredCount / maxCapacity) * 100));
 
   return (
-    <div className="glass-card rounded-2xl p-5 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 group">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 hover:border-zinc-700 transition-all flex flex-col justify-between shadow-sm">
       <div>
-        {/* Top Badges */}
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#6957F5]/15 text-[#8B7DFC] border border-[#6957F5]/30">
-            {event.club_name || 'Club Event'}
-          </span>
-          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700/60">
-            {event.category_name || 'General'}
+        {/* Category & Club Code */}
+        <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-3">
+          <span className="font-semibold text-zinc-300 uppercase tracking-wider">{event.club_code || event.club_name}</span>
+          <span className="px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 text-[10px] font-medium">
+            {event.category_name}
           </span>
         </div>
 
         {/* Title & Description */}
-        <Link to={`/events/${event.id}`}>
-          <h3 className="text-base font-bold text-white group-hover:text-[#8B7DFC] transition-colors line-clamp-1">
-            {event.title}
-          </h3>
-        </Link>
-        <p className="text-xs text-slate-400 mt-2 line-clamp-2 leading-relaxed">
+        <h3 className="text-base font-bold text-white line-clamp-1 hover:text-zinc-300 transition-colors">
+          <Link to={`/events/${event.id}`}>{event.title}</Link>
+        </h3>
+        <p className="text-xs text-zinc-400 mt-2 line-clamp-2 leading-relaxed">
           {event.description}
         </p>
 
-        {/* Event Logistics Info */}
-        <div className="mt-4 space-y-2 text-xs text-slate-300">
-          <div className="flex items-center gap-2 text-slate-400">
-            <Calendar className="w-3.5 h-3.5 text-[#6957F5] shrink-0" />
-            <span>{formattedDate}</span>
-            <span className="text-slate-600">•</span>
-            <Clock className="w-3.5 h-3.5 text-[#6957F5] shrink-0" />
+        {/* Logistics Information */}
+        <div className="mt-4 space-y-1.5 text-xs text-zinc-400">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+            <span>{new Date(event.event_date).toLocaleDateString()}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
             <span>{event.start_time?.substring(0, 5)} - {event.end_time?.substring(0, 5)}</span>
           </div>
-
-          <div className="flex items-center gap-2 text-slate-400">
-            <MapPin className="w-3.5 h-3.5 text-[#17B890] shrink-0" />
+          <div className="flex items-center gap-2">
+            <MapPin className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
             <span className="truncate">{event.venue_name} ({event.building})</span>
           </div>
         </div>
 
-        {/* Capacity Meter */}
-        <div className="mt-4 pt-3 border-t border-slate-800/80">
-          <div className="flex items-center justify-between text-[11px] mb-1.5">
-            <span className="text-slate-400 flex items-center gap-1">
-              <Users className="w-3 h-3" />
-              <span>Capacity</span>
+        {/* Capacity Progress Bar */}
+        <div className="mt-4 pt-3 border-t border-zinc-800">
+          <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
+            <span className="flex items-center gap-1">
+              <Users className="w-3 h-3 text-zinc-500" />
+              <span>{registeredCount} / {maxCapacity} Booked</span>
             </span>
-            <span className="font-semibold text-slate-200">
-              {event.registered_count} / {event.max_capacity}
-              <span className={`ml-1 text-[10px] ${seatsRemaining === 0 ? 'text-red-400' : 'text-[#17B890]'}`}>
-                ({seatsRemaining === 0 ? 'Full' : `${seatsRemaining} left`})
-              </span>
+            <span className={`font-semibold ${seatsRemaining === 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+              {seatsRemaining === 0 ? 'Sold Out' : `${seatsRemaining} seats left`}
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
             <div 
               className={`h-full rounded-full transition-all duration-300 ${
-                fillPercentage >= 100 ? 'bg-red-500' : fillPercentage > 75 ? 'bg-amber-500' : 'bg-gradient-to-r from-[#6957F5] to-[#17B890]'
+                fillPercentage >= 100 ? 'bg-rose-500' : fillPercentage > 75 ? 'bg-amber-400' : 'bg-zinc-300'
               }`}
               style={{ width: `${fillPercentage}%` }}
             />
@@ -78,24 +65,17 @@ const EventCard = ({ event }) => {
         </div>
       </div>
 
-      {/* Action Footer */}
-      <div className="mt-5 pt-3 border-t border-slate-800/80 flex items-center justify-between">
-        <div>
-          {isPast ? (
-            <span className="text-[11px] font-semibold text-slate-400">Completed</span>
-          ) : isFull ? (
-            <span className="text-[11px] font-semibold text-red-400">Housefull</span>
-          ) : (
-            <span className="text-[11px] font-semibold text-[#17B890]">Registration Open</span>
-          )}
-        </div>
-
+      {/* Footer CTA */}
+      <div className="mt-5 pt-3 border-t border-zinc-800 flex items-center justify-between text-xs">
+        <span className="font-semibold text-zinc-300">
+          {parseFloat(event.registration_fee) > 0 ? `₹${event.registration_fee}` : 'Free Entry'}
+        </span>
         <Link
           to={`/events/${event.id}`}
-          className="flex items-center gap-1.5 text-xs font-semibold text-[#8B7DFC] hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-[11px] transition-colors"
         >
           <span>View Details</span>
-          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+          <ArrowRight className="w-3 h-3" />
         </Link>
       </div>
     </div>

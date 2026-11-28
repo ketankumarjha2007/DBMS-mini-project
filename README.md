@@ -112,18 +112,14 @@ The application database (`campusevents_db`) satisfies all VTU / BMSIT&M syllabu
 
 ---
 
-## 👥 Role-Based Portals & Demo Accounts
+## 👥 Role-Based Portals & Authentication
 
-Pre-seeded demonstration accounts for testing and academic evaluation:
+The platform enforces strict role-based access control (RBAC):
+- **Admin**: Full administrative control, club governance, venue management, and platform analytics.
+- **Coordinator**: Club event creation, venue booking, live attendee management, QR attendance validation, and certificate issuance.
+- **Student**: Event discovery, one-click registration, instant digital QR pass, attendance tracking, and certificate downloads.
 
-| Role | Email | Password | Access Capabilities |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@campusevents.edu` | `Admin@123` | Full administrative control, approvals, clubs, venues, analytics |
-| **Coordinator** | `codechef@campusevents.edu` | `Coord@123` | Event creation, QR scanning, attendee roster, certificate generation |
-| **Student** | `student1@campusevents.edu` | `Student@123` | Event browsing, registration, QR passes, certificate downloads |
-| **Student** | `student2@campusevents.edu` | `Student@123` | Additional student account for multi-user testing |
-
-*(The login screen also features 1-click demo autofill buttons for rapid grading).*
+*Note: For security and academic production integrity, Administrator accounts cannot be registered publicly via the web interface. New students and club coordinators can self-register via the `/register` portal.*
 
 ---
 

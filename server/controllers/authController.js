@@ -2,17 +2,37 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 
-// POST /api/auth/register (Student Account Registration)
+// POST /api/auth/register (Multi-role Real Account Registration)
 const register = async (req, res, next) => {
   const connection = await pool.getConnection();
   try {
-    const { email, password, full_name, usn, department, semester, section, phone } = req.body;
+    const { email, password, full_name, role = 'student', usn, department, semester, section, phone } = req.body;
 
-    if (!email || !password || !full_name || !usn || !department || !semester) {
+    if (!email || !password || !full_name) {
       return res.status(400).json({
         success: false,
-        message: 'Missing mandatory registration fields. All student details are required.'
+        message: 'Name, email, and password are required.'
       });
+    }
+
+    // Security: Admin accounts cannot be created from public web registration
+    if (role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Administrator accounts cannot be registered publicly. System administrators must be pre-provisioned.'
+      });
+    }
+
+    const assignedRole = role === 'coordinator' ? 'coordinator' : 'student';
+
+    // If student, validate academic fields
+    if (assignedRole === 'student') {
+      if (!usn || !department || !semester) {
+        return res.status(400).json({
+          success: false,
+          message: 'USN, department, and semester are mandatory for student registration.'
+        });
+      }
     }
 
     await connection.beginTransaction();
@@ -21,14 +41,16 @@ const register = async (req, res, next) => {
     const [existingUsers] = await connection.query('SELECT id FROM users WHERE email = ?', [email.trim().toLowerCase()]);
     if (existingUsers.length > 0) {
       await connection.rollback();
-      return res.status(409).json({ success: false, message: 'Email is already registered.' });
+      return res.status(409).json({ success: false, message: 'This email address is already registered.' });
     }
 
-    // Check existing USN
-    const [existingUsn] = await connection.query('SELECT id FROM students WHERE usn = ?', [usn.trim().toUpperCase()]);
-    if (existingUsn.length > 0) {
-      await connection.rollback();
-      return res.status(409).json({ success: false, message: 'Student USN is already registered.' });
+    // Check existing USN if student
+    if (assignedRole === 'student') {
+      const [existingUsn] = await connection.query('SELECT id FROM students WHERE usn = ?', [usn.trim().toUpperCase()]);
+      if (existingUsn.length > 0) {
+        await connection.rollback();
+        return res.status(409).json({ success: false, message: 'This USN is already registered.' });
+      }
     }
 
     // Hash password with bcrypt
@@ -37,42 +59,51 @@ const register = async (req, res, next) => {
 
     // Insert user record
     const [userResult] = await connection.query(
-      `INSERT INTO users (email, password_hash, role, full_name) VALUES (?, ?, 'student', ?)`,
-      [email.trim().toLowerCase(), passwordHash, full_name.trim()]
+      `INSERT INTO users (email, password_hash, role, full_name) VALUES (?, ?, ?, ?)`,
+      [email.trim().toLowerCase(), passwordHash, assignedRole, full_name.trim()]
     );
     const userId = userResult.insertId;
 
-    // Insert student profile record
-    const [studentResult] = await connection.query(
-      `INSERT INTO students (user_id, usn, department, semester, section, phone) VALUES (?, ?, ?, ?, ?, ?)`,
-      [userId, usn.trim().toUpperCase(), department.trim(), parseInt(semester, 10), (section || 'A').toUpperCase(), phone || '']
-    );
+    let studentId = null;
+
+    // If student, insert student profile record
+    if (assignedRole === 'student') {
+      const [studentResult] = await connection.query(
+        `INSERT INTO students (user_id, usn, department, semester, section, phone) VALUES (?, ?, ?, ?, ?, ?)`,
+        [userId, usn.trim().toUpperCase(), department.trim(), parseInt(semester, 10), (section || 'A').toUpperCase(), phone || '']
+      );
+      studentId = studentResult.insertId;
+    }
 
     await connection.commit();
 
     // Generate JWT Token
     const token = jwt.sign(
-      { id: userId, email: email.trim().toLowerCase(), role: 'student' },
+      { id: userId, email: email.trim().toLowerCase(), role: assignedRole },
       process.env.JWT_SECRET || 'super_secret_campusevents_jwt_key_2026_bmsitm_dbms',
       { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
 
+    const userPayload = {
+      id: userId,
+      email: email.trim().toLowerCase(),
+      full_name: full_name.trim(),
+      role: assignedRole
+    };
+
+    if (assignedRole === 'student') {
+      userPayload.student_id = studentId;
+      userPayload.usn = usn.trim().toUpperCase();
+      userPayload.department = department.trim();
+      userPayload.semester = parseInt(semester, 10);
+      userPayload.section = (section || 'A').toUpperCase();
+    }
+
     return res.status(201).json({
       success: true,
-      message: 'Student account registered successfully.',
+      message: `${assignedRole.charAt(0).toUpperCase() + assignedRole.slice(1)} account created successfully.`,
       token,
-      user: {
-        id: userId,
-        email: email.trim().toLowerCase(),
-        full_name: full_name.trim(),
-        role: 'student',
-        student_id: studentResult.insertId,
-        usn: usn.trim().toUpperCase(),
-        department: department.trim(),
-        semester: parseInt(semester, 10),
-        section: (section || 'A').toUpperCase(),
-        phone: phone || ''
-      }
+      user: userPayload
     });
   } catch (error) {
     await connection.rollback();
@@ -88,12 +119,17 @@ const login = async (req, res, next) => {
     const { email, password } = req.body;
 
     if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide both email and password.' });
+      return res.status(400).json({
+        success: false,
+        message: 'Email and password are required.'
+      });
     }
 
+    // Fetch user with student profile if exists
     const [users] = await pool.query(
-      `SELECT u.id, u.email, u.password_hash, u.role, u.full_name, u.avatar_url, u.is_active,
-              s.id AS student_id, s.usn, s.department, s.semester, s.section, s.phone
+      `SELECT 
+        u.id, u.email, u.password_hash, u.role, u.full_name, u.avatar_url, u.is_active,
+        s.id AS student_id, s.usn, s.department, s.semester, s.section, s.phone
        FROM users u
        LEFT JOIN students s ON u.id = s.user_id
        WHERE u.email = ?`,
@@ -101,63 +137,117 @@ const login = async (req, res, next) => {
     );
 
     if (users.length === 0) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials. User does not exist.'
+      });
     }
 
     const user = users[0];
 
     if (!user.is_active) {
-      return res.status(403).json({ success: false, message: 'Your account has been deactivated. Contact admin.' });
+      return res.status(403).json({
+        success: false,
+        message: 'Account has been deactivated. Contact administration.'
+      });
     }
 
+    // Verify password hash
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password.'
+      });
     }
 
-    // If coordinator, fetch coordinated clubs
-    let coordinatedClubs = [];
-    if (user.role === 'coordinator') {
-      const [coords] = await pool.query(
-        `SELECT cc.club_id, c.club_name, c.club_code, cc.designation
-         FROM club_coordinators cc
-         JOIN clubs c ON cc.club_id = c.id
-         WHERE cc.user_id = ?`,
-        [user.id]
-      );
-      coordinatedClubs = coords;
-    }
-
-    // Sign Token
+    // Create JWT Token
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
       process.env.JWT_SECRET || 'super_secret_campusevents_jwt_key_2026_bmsitm_dbms',
       { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
 
-    // Remove password hash from response
-    delete user.password_hash;
+    // Format safe response
+    const userPayload = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      full_name: user.full_name,
+      avatar_url: user.avatar_url
+    };
+
+    if (user.role === 'student' && user.student_id) {
+      userPayload.student_id = user.student_id;
+      userPayload.usn = user.usn;
+      userPayload.department = user.department;
+      userPayload.semester = user.semester;
+      userPayload.section = user.section;
+      userPayload.phone = user.phone;
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Login successful.',
       token,
-      user: {
-        ...user,
-        coordinatedClubs
-      }
+      user: userPayload
     });
   } catch (error) {
     next(error);
   }
 };
 
-// GET /api/auth/me
-const getCurrentUser = async (req, res, next) => {
+// GET /api/auth/me (Get Current Profile)
+const getMe = async (req, res, next) => {
   try {
+    const [users] = await pool.query(
+      `SELECT 
+        u.id, u.email, u.role, u.full_name, u.avatar_url, u.created_at,
+        s.id AS student_id, s.usn, s.department, s.semester, s.section, s.phone
+       FROM users u
+       LEFT JOIN students s ON u.id = s.user_id
+       WHERE u.id = ?`,
+      [req.user.id]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
+
+    const user = users[0];
+    const userPayload = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      full_name: user.full_name,
+      avatar_url: user.avatar_url,
+      created_at: user.created_at
+    };
+
+    if (user.role === 'student' && user.student_id) {
+      userPayload.student_id = user.student_id;
+      userPayload.usn = user.usn;
+      userPayload.department = user.department;
+      userPayload.semester = user.semester;
+      userPayload.section = user.section;
+      userPayload.phone = user.phone;
+    }
+
+    // If coordinator, fetch assigned clubs
+    if (user.role === 'coordinator') {
+      const [clubs] = await pool.query(
+        `SELECT c.id, c.club_name, c.club_code, cc.designation
+         FROM clubs c
+         JOIN club_coordinators cc ON c.id = cc.club_id
+         WHERE cc.user_id = ?`,
+        [user.id]
+      );
+      userPayload.coordinated_clubs = clubs;
+    }
+
     return res.status(200).json({
       success: true,
-      user: req.user
+      user: userPayload
     });
   } catch (error) {
     next(error);
@@ -167,38 +257,14 @@ const getCurrentUser = async (req, res, next) => {
 // PUT /api/auth/profile
 const updateProfile = async (req, res, next) => {
   try {
-    const { full_name, phone, semester, section } = req.body;
-    const userId = req.user.id;
-
+    const { full_name, phone } = req.body;
     if (full_name) {
-      await pool.query('UPDATE users SET full_name = ? WHERE id = ?', [full_name.trim(), userId]);
+      await pool.query('UPDATE users SET full_name = ? WHERE id = ?', [full_name.trim(), req.user.id]);
     }
-
-    if (req.user.role === 'student') {
-      await pool.query(
-        `UPDATE students 
-         SET phone = COALESCE(?, phone), 
-             semester = COALESCE(?, semester), 
-             section = COALESCE(?, section) 
-         WHERE user_id = ?`,
-        [phone, semester, section, userId]
-      );
+    if (phone && req.user.role === 'student') {
+      await pool.query('UPDATE students SET phone = ? WHERE user_id = ?', [phone.trim(), req.user.id]);
     }
-
-    const [updated] = await pool.query(
-      `SELECT u.id, u.email, u.role, u.full_name, u.avatar_url,
-              s.id AS student_id, s.usn, s.department, s.semester, s.section, s.phone
-       FROM users u
-       LEFT JOIN students s ON u.id = s.user_id
-       WHERE u.id = ?`,
-      [userId]
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: 'Profile updated successfully.',
-      user: updated[0]
-    });
+    return res.status(200).json({ success: true, message: 'Profile updated successfully.' });
   } catch (error) {
     next(error);
   }
@@ -207,6 +273,7 @@ const updateProfile = async (req, res, next) => {
 module.exports = {
   register,
   login,
-  getCurrentUser,
+  getMe,
+  getCurrentUser: getMe,
   updateProfile
 };

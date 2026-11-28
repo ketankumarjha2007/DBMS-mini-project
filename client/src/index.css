@@ -4,45 +4,43 @@
 
 @layer base {
   body {
-    @apply bg-[#090F20] text-slate-100 antialiased;
+    @apply bg-zinc-950 text-zinc-100 antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Custom glassmorphism utilities */
+/* Professional SaaS Card & Panel Utilities (Clean, Solid, No Tacky Gradients) */
 .glass-panel {
-  background: rgba(17, 26, 48, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #121215;
+  border: 1px solid #27272a;
 }
 
 .glass-card {
-  background: rgba(21, 31, 53, 0.6);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background-color: #121215;
+  border: 1px solid #27272a;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .glass-card:hover {
-  border-color: rgba(105, 87, 245, 0.4);
-  box-shadow: 0 10px 30px -10px rgba(105, 87, 245, 0.2);
+  border-color: #3f3f46;
+  background-color: #18181b;
 }
 
-/* Custom Scrollbar */
+/* Custom Minimalist Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #090F20;
+  background: #09090b;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E293B;
+  background: #27272a;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #6957F5;
+  background: #3f3f46;
 }

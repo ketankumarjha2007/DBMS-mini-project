@@ -53,70 +53,67 @@ const MyCertificatesPage = () => {
       
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-extrabold text-white">Earned Participation Certificates</h1>
-        <p className="text-xs text-slate-400 mt-1">
+        <h1 className="text-2xl font-bold tracking-tight text-white">Participation Certificates</h1>
+        <p className="text-xs text-zinc-400 mt-1">
           Official verified digital credentials issued for verified event attendance
         </p>
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-slate-400 text-xs">Loading certificates...</div>
+        <div className="p-12 text-center text-zinc-500 text-xs">Loading certificates...</div>
       ) : certificates.length === 0 ? (
-        <div className="p-16 text-center glass-panel rounded-2xl border border-slate-800 text-xs text-slate-400 space-y-3">
-          <Award className="w-12 h-12 text-slate-600 mx-auto" />
+        <div className="p-16 text-center bg-zinc-900 rounded-2xl border border-zinc-800 text-xs text-zinc-400 space-y-3 shadow-sm">
+          <Award className="w-10 h-10 text-zinc-600 mx-auto" />
           <h3 className="text-sm font-bold text-white">No Certificates Issued Yet</h3>
-          <p className="max-w-sm mx-auto">
-            Certificates are automatically generated and issued once your attendance is marked PRESENT by event coordinators.
+          <p className="max-w-sm mx-auto text-zinc-500">
+            Certificates are issued once your attendance is marked PRESENT by event coordinators at the venue.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {certificates.map(cert => (
-            <div key={cert.id} className="glass-panel rounded-2xl p-6 border border-[#6957F5]/30 shadow-xl flex flex-col justify-between space-y-4">
+            <div key={cert.id} className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 shadow-sm flex flex-col justify-between space-y-4">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#17B890]/15 text-[#17B890] border border-[#17B890]/30 flex items-center gap-1">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>Verified Credential</span>
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-zinc-500 font-mono">
                     Issued: {new Date(cert.issue_date).toLocaleDateString()}
                   </span>
                 </div>
 
                 <h3 className="text-base font-bold text-white line-clamp-1">{cert.event_title}</h3>
-                <p className="text-xs text-[#8B7DFC] font-semibold mt-1">{cert.club_name}</p>
+                <p className="text-xs text-zinc-400 mt-1">{cert.club_name}</p>
 
-                <div className="mt-4 p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs font-mono">
-                  <span className="text-[10px] uppercase text-slate-400 block mb-0.5">Certificate Serial</span>
-                  <span className="text-slate-200 font-bold">{cert.certificate_number}</span>
+                <div className="mt-4 p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono">
+                  <span className="text-[10px] uppercase text-zinc-500 block mb-0.5">Certificate Serial</span>
+                  <span className="text-white font-bold">{cert.certificate_number}</span>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-800/80 flex items-center gap-3">
+              <div className="pt-4 border-t border-zinc-800 flex items-center gap-3">
                 <button
                   onClick={() => handleDownload(cert.id, cert.certificate_number)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#6957F5] hover:bg-[#5B48EE] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-[#6957F5]/25 transition"
+                  className="flex-1 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition"
                 >
-                  <Download className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5" />
                   <span>Download PDF</span>
                 </button>
 
                 <Link
                   to={`/verify/${cert.certificate_number}`}
-                  target="_blank"
-                  className="px-4 py-2.5 rounded-xl glass-panel hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition border border-slate-700"
+                  className="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition"
                   title="Verify Authenticity"
                 >
-                  <ShieldCheck className="w-4 h-4 text-[#17B890]" />
-                  <span>Verify</span>
+                  <ExternalLink className="w-4 h-4" />
                 </Link>
               </div>
             </div>
           ))}
         </div>
       )}
-
     </div>
   );
 };
