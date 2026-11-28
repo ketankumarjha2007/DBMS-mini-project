@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { generateCertificateInternal } = require('../services/certificateIssuer');
 
 // POST /api/attendance/scan (QR Code Scan Verification)
 const scanQRCode = async (req, res, next) => {
@@ -55,12 +56,28 @@ const scanQRCode = async (req, res, next) => {
       });
     }
 
+    // AUTOMATIC CERTIFICATE ISSUANCE:
+    // When attendance is marked PRESENT via QR scan, automatically generate the certificate!
+    let certData = null;
+    try {
+      const [regs] = await pool.query(
+        'SELECT id FROM registrations WHERE event_id = ? AND registration_token = ?',
+        [event_id, token.trim()]
+      );
+      if (regs.length > 0) {
+        certData = await generateCertificateInternal(regs[0].id);
+      }
+    } catch (certErr) {
+      console.error('Auto certificate generation error on scan:', certErr);
+    }
+
     return res.status(200).json({
       success: true,
       message: outParams.message,
       studentName: outParams.student_name,
       studentUsn: outParams.student_usn,
-      checkInTime: new Date().toISOString()
+      checkInTime: new Date().toISOString(),
+      certificateGenerated: Boolean(certData)
     });
   } catch (error) {
     next(error);
@@ -126,6 +143,16 @@ const markManualAttendance = async (req, res, next) => {
          VALUES (?, ?, ?, ?, 'MANUAL', NOW(), ?, ?)`,
         [registration_id, reg[0].event_id, reg[0].student_id, status, markerId, remarks || 'Manual check-in']
       );
+    }
+
+    // AUTOMATIC CERTIFICATE ISSUANCE:
+    // If marked PRESENT, automatically generate participation certificate
+    if (status === 'PRESENT') {
+      try {
+        await generateCertificateInternal(registration_id);
+      } catch (certErr) {
+        console.error('Auto certificate generation error on manual mark:', certErr);
+      }
     }
 
     return res.status(200).json({

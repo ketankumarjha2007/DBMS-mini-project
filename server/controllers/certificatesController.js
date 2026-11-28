@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const pool = require('../config/db');
 const { generatePDFCertificate } = require('../services/certificateService');
+const { generateCertificateInternal } = require('../services/certificateIssuer');
 
 // POST /api/certificates/generate/:registrationId
 const generateCertificate = async (req, res, next) => {
@@ -59,58 +60,13 @@ const generateCertificate = async (req, res, next) => {
       });
     }
 
-    // Prevent duplicate certificate
-    if (reg.existing_cert_id) {
-      return res.status(409).json({
-        success: false,
-        message: 'Certificate has already been generated for this registration.'
-      });
-    }
-
-    // Generate unique Certificate Serial Number
-    const certSerial = `CAMPUS-2026-E${reg.event_id}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-    
-    // Generate SHA-256 integrity verification hash
-    const rawPayload = `${certSerial}-${reg.student_usn}-${reg.event_id}-${Date.now()}`;
-    const verificationHash = crypto.createHash('sha256').update(rawPayload).digest('hex');
-
-    // Generate physical PDF certificate using PDFKit
-    const pdfPath = await generatePDFCertificate({
-      certificateNumber: certSerial,
-      verificationHash,
-      studentName: reg.student_name,
-      studentUsn: reg.student_usn,
-      eventTitle: reg.event_title,
-      eventDate: reg.event_date,
-      clubName: reg.club_name,
-      issueDate: new Date()
-    });
-
-    // Call stored procedure sp_generate_certificate_record
-    const [results] = await pool.query(
-      `CALL sp_generate_certificate_record(?, ?, ?, ?, @p_certificate_id, @p_status_code, @p_message);
-       SELECT @p_certificate_id AS certificate_id, @p_status_code AS status_code, @p_message AS message;`,
-      [registrationId, certSerial, pdfPath, verificationHash]
-    );
-
-    const outParams = Array.isArray(results) && results.length > 1 ? results[1][0] : null;
-
-    if (!outParams || outParams.status_code !== 'SUCCESS') {
-      return res.status(400).json({
-        success: false,
-        message: outParams ? outParams.message : 'Database certificate record insertion failed.'
-      });
-    }
+    // Generate or fetch certificate using core engine
+    const certResult = await generateCertificateInternal(registrationId);
 
     return res.status(201).json({
       success: true,
       message: 'Certificate generated and verified successfully.',
-      certificate: {
-        id: outParams.certificate_id,
-        certificateNumber: certSerial,
-        verificationHash,
-        downloadUrl: `/api/certificates/${outParams.certificate_id}/download`
-      }
+      certificate: certResult
     });
   } catch (error) {
     next(error);
@@ -123,6 +79,25 @@ const getMyCertificates = async (req, res, next) => {
     const studentId = req.user.student_id;
     if (!studentId) {
       return res.status(403).json({ success: false, message: 'Student profile required.' });
+    }
+
+    // Auto-reconciliation: If attendance is marked PRESENT for any registration but certificate
+    // was not generated yet, automatically generate it on the fly!
+    const [unissued] = await pool.query(
+      `SELECT r.id
+       FROM registrations r
+       JOIN attendance a ON r.id = a.registration_id
+       LEFT JOIN certificates cert ON r.id = cert.registration_id
+       WHERE r.student_id = ? AND a.status = 'PRESENT' AND cert.id IS NULL`,
+      [studentId]
+    );
+
+    for (const row of unissued) {
+      try {
+        await generateCertificateInternal(row.id);
+      } catch (err) {
+        console.error('Auto certificate generation error in getMyCertificates:', err);
+      }
     }
 
     const [certs] = await pool.query(

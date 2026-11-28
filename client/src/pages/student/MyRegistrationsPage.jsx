@@ -148,13 +148,14 @@ const MyRegistrationsPage = () => {
                     </button>
                   )}
 
-                  {r.certificate_id && (
+                  {r.attendance_status === 'PRESENT' && (
                     <Link
                       to="/student/certificates"
-                      className="px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 text-xs font-semibold flex items-center gap-1 transition"
+                      className="px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 text-xs font-semibold flex items-center gap-1.5 transition"
+                      title="Download Verified Participation Certificate"
                     >
-                      <Award className="w-3.5 h-3.5" />
-                      <span>Cert</span>
+                      <Award className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Certificate Ready</span>
                     </Link>
                   )}
                 </div>

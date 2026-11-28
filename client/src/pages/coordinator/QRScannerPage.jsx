@@ -92,7 +92,8 @@ const QRScannerPage = () => {
           studentName: res.data.studentName,
           studentUsn: res.data.studentUsn,
           time: new Date().toLocaleTimeString(),
-          message: res.data.message
+          message: res.data.message,
+          certificateGenerated: res.data.certificateGenerated
         };
         setResult(scanData);
         setRecentScans(prev => [scanData, ...prev.slice(0, 9)]);
@@ -161,8 +162,13 @@ const QRScannerPage = () => {
             <div className="flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0 text-emerald-400" />
               <div>
-                <h4 className="text-sm font-bold text-white">ATTENDANCE CONFIRMED</h4>
-                <p className="text-xs text-zinc-300">{result.studentName} ({result.studentUsn}) marked PRESENT.</p>
+                <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span>ATTENDANCE CONFIRMED</span>
+                  <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">
+                    Certificate Ready
+                  </span>
+                </h4>
+                <p className="text-xs text-zinc-300 mt-0.5">{result.studentName} ({result.studentUsn}) marked PRESENT.</p>
               </div>
             </div>
             <span className="text-[11px] font-mono text-zinc-400">{result.time}</span>
