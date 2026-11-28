@@ -1,10 +1,3 @@
--- ============================================================================
--- campusEvents – Clean Master Lookup Seed Data
--- Only initializes essential event categories and campus venues.
--- No fake demo users, clubs, events, or registrations.
--- Real accounts, clubs, and events are created dynamically by users.
--- ============================================================================
-
 USE campusevents_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -26,5 +19,51 @@ INSERT IGNORE INTO venues (id, venue_name, building, capacity, has_projector, ha
 (4, 'Turing Computing Lab', 'Academic Block 4, 2nd Floor', 80, TRUE, TRUE, TRUE),
 (5, 'Kalam Seminar Hall', 'Mechanical Science Block', 120, TRUE, TRUE, TRUE),
 (6, 'Campus Sports Ground', 'Sports Complex', 1000, FALSE, TRUE, TRUE);
+-- Admin Account
+INSERT INTO users (id, email, password_hash, role, full_name, is_active)
+VALUES (1, 'ketankumarjha70@gmail.com', '$2a$10$wW.K29y0dIffF6/Vj2i66.x.b8hXqH3g4pZ/l1q1mJdI8d9vQxQ6K', 'admin', 'Ketan Kumar Jha', TRUE)
+ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = 'admin', is_active = TRUE;
+
+-- Club Coordinator Account
+INSERT INTO users (id, email, password_hash, role, full_name, is_active)
+VALUES (2, '25ug1bycs0839@bmsit.in', '$2a$10$wW.K29y0dIffF6/Vj2i66.x.b8hXqH3g4pZ/l1q1mJdI8d9vQxQ6K', 'coordinator', 'Technical Coordinator', TRUE)
+ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = 'coordinator', is_active = TRUE;
+
+-- Student Test Account
+INSERT INTO users (id, email, password_hash, role, full_name, is_active)
+VALUES (3, 'student@bmsit.in', '$2a$10$wW.K29y0dIffF6/Vj2i66.x.b8hXqH3g4pZ/l1q1mJdI8d9vQxQ6K', 'student', 'Rohan Sharma', TRUE)
+ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = 'student', is_active = TRUE;
+
+-- Student Profile
+INSERT INTO students (id, user_id, usn, department, semester, section, phone)
+VALUES (1, 3, '1BY23CS001', 'Computer Science and Engineering', 4, 'A', '9876543210')
+ON DUPLICATE KEY UPDATE usn = VALUES(usn), department = VALUES(department), semester = VALUES(semester);
+
+-- 4. SEED REAL CLUB (BMSIT Tech Club)
+INSERT INTO clubs (id, club_name, club_code, description, category, lead_coordinator_id, established_year, status)
+VALUES (1, 'BMSIT Tech Club', 'TECH-BMSIT', 'Official Technology & Innovation Club of BMSIT&M', 'Technical', 2, 2022, 'active')
+ON DUPLICATE KEY UPDATE description = VALUES(description), lead_coordinator_id = 2, status = 'active';
+
+-- Link Coordinator to Club
+INSERT INTO club_coordinators (club_id, user_id, designation)
+VALUES (1, 2, 'Lead Coordinator')
+ON DUPLICATE KEY UPDATE designation = 'Lead Coordinator';
+
+-- 5. SEED REAL UPCOMING EVENT
+INSERT INTO events (
+  id, title, description, club_id, category_id, venue_id,
+  event_date, start_time, end_time, registration_deadline,
+  max_capacity, registration_fee, approval_status, status, created_by
+) VALUES (
+  1,
+  'BMSIT HackMatrix 2026: Campus 24hr Hackathon',
+  'Annual 24-hour campus hackathon organized by BMSIT Tech Club. Build generative AI solutions, full-stack web applications, and embedded IoT systems with mentorship from industry engineers. Open to all engineering students.',
+  1, 1, 1,
+  '2026-12-15', '09:00:00', '18:00:00', '2026-12-14 23:59:59',
+  150, 0.00, 'approved', 'registration_open', 2
+) ON DUPLICATE KEY UPDATE
+  title = VALUES(title),
+  approval_status = 'approved',
+  status = 'registration_open';
 
 SET FOREIGN_KEY_CHECKS = 1;

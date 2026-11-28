@@ -77,6 +77,10 @@ const getAllEvents = async (req, res, next) => {
       ORDER BY e.event_date ASC, e.start_time ASC
     `;
 
+    if (req.query.limit && !isNaN(parseInt(req.query.limit, 10))) {
+      query += ` LIMIT ${parseInt(req.query.limit, 10)}`;
+    }
+
     const [events] = await pool.query(query, params);
 
     return res.status(200).json({
