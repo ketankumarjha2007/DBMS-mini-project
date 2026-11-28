@@ -1,12 +1,3 @@
--- ============================================================================
--- campusEvents – Seed Data Script
--- Fictional, Academic Benchmark Dataset for Testing and Demonstration
--- Passwords:
--- Admin:       Admin@123
--- Coordinator: Coord@123
--- Student:     Student@123
--- ============================================================================
-
 USE campusevents_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
