@@ -101,9 +101,11 @@ const markManualAttendance = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Invalid attendance status value.' });
     }
 
-    // Fetch registration details
+    // Fetch registration details including event_date
     const [reg] = await pool.query(
-      `SELECT r.id, r.event_id, r.student_id, e.club_id, u.full_name, s.usn
+      `SELECT r.id, r.event_id, r.student_id, e.club_id, e.event_date, e.title, u.full_name, s.usn,
+              CURDATE() AS today,
+              DATEDIFF(e.event_date, CURDATE()) AS day_diff
        FROM registrations r
        JOIN events e ON r.event_id = e.id
        JOIN students s ON r.student_id = s.id
@@ -114,6 +116,22 @@ const markManualAttendance = async (req, res, next) => {
 
     if (reg.length === 0) {
       return res.status(404).json({ success: false, message: 'Registration record not found.' });
+    }
+
+    // STRICT INVARIANT: Attendance can ONLY be marked on the date of the event
+    const eventDateFormatted = new Date(reg[0].event_date).toLocaleDateString('en-GB');
+    if (reg[0].day_diff > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Attendance cannot be marked before the event date (${eventDateFormatted}). Early check-in is not permitted.`
+      });
+    }
+
+    if (reg[0].day_diff < 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Attendance window closed: Attendance cannot be marked after the event date (${eventDateFormatted}) has passed.`
+      });
     }
 
     // Check coordinator permission

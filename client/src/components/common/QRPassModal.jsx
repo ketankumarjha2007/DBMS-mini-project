@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, QrCode, Calendar, MapPin, ShieldCheck, Copy, Check } from 'lucide-react';
 import QRCode from 'qrcode';
+import { formatDate, formatTime } from '../../utils/dateUtils';
 
 const QRPassModal = ({ isOpen, onClose, passData }) => {
   const [qrSrc, setQrSrc] = useState('');
@@ -115,8 +116,8 @@ const QRPassModal = ({ isOpen, onClose, passData }) => {
           <div className="flex items-center gap-2">
             <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
             <span>
-              {passData.event_date ? new Date(passData.event_date).toLocaleDateString() : 'Date TBD'} 
-              {passData.start_time ? ` • ${passData.start_time.substring(0, 5)}` : ''}
+              {passData.event_date ? formatDate(passData.event_date) : 'Date TBD'} 
+              {passData.start_time ? ` • ${formatTime(passData.start_time)}` : ''}
             </span>
           </div>
           <div className="flex items-center gap-2">

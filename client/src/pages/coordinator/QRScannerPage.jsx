@@ -3,6 +3,7 @@ import { Html5QrcodeScanner } from 'html5-qrcode';
 import { QrCode, CheckCircle2, AlertCircle, Camera, Hash, Users, ArrowLeft, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { formatDate } from '../../utils/dateUtils';
 
 const QRScannerPage = () => {
   const [events, setEvents] = useState([]);
@@ -149,7 +150,7 @@ const QRScannerPage = () => {
             >
               {events.map(ev => (
                 <option key={ev.id} value={ev.id}>
-                  {ev.title} ({ev.venue_name} • {new Date(ev.event_date).toLocaleDateString()})
+                  {ev.title} ({ev.venue_name} • {formatDate(ev.event_date)})
                 </option>
               ))}
             </select>

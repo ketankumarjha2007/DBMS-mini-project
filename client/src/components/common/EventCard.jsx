@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, Clock, MapPin, Users, ArrowRight } from 'lucide-react';
+import { formatDate, formatTimeRange } from '../../utils/dateUtils';
 
 const EventCard = ({ event }) => {
   const registeredCount = parseInt(event.registered_count || 0, 10);
@@ -31,11 +32,11 @@ const EventCard = ({ event }) => {
         <div className="mt-4 space-y-1.5 text-xs text-zinc-400">
           <div className="flex items-center gap-2">
             <Calendar className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-            <span>{new Date(event.event_date).toLocaleDateString()}</span>
+            <span className="font-medium text-zinc-300">{formatDate(event.event_date)}</span>
           </div>
           <div className="flex items-center gap-2">
             <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-            <span>{event.start_time?.substring(0, 5)} - {event.end_time?.substring(0, 5)}</span>
+            <span>{formatTimeRange(event.start_time, event.end_time)}</span>
           </div>
           <div className="flex items-center gap-2">
             <MapPin className="w-3.5 h-3.5 text-zinc-500 shrink-0" />

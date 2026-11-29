@@ -8,6 +8,7 @@ import {
 import api from '../../api/axios';
 import StatCard from '../../components/common/StatCard';
 import QRPassModal from '../../components/common/QRPassModal';
+import { formatDate, formatTime } from '../../utils/dateUtils';
 
 const StudentDashboard = () => {
   const { user } = useAuth();
@@ -137,7 +138,7 @@ const StudentDashboard = () => {
                   <div className="mt-3 space-y-1 text-xs text-zinc-400">
                     <p className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>{new Date(u.event_date).toLocaleDateString()} at {u.start_time?.substring(0, 5)}</span>
+                      <span>{formatDate(u.event_date)} {u.start_time ? `• ${formatTime(u.start_time)}` : ''}</span>
                     </p>
                     <p className="truncate text-zinc-500">{u.venue_name}</p>
                   </div>
@@ -194,7 +195,7 @@ const StudentDashboard = () => {
                 <tr key={r.registration_id} className="hover:bg-zinc-800/30 transition">
                   <td className="py-3 font-medium text-white max-w-[200px] truncate">{r.event_title}</td>
                   <td className="py-3 text-zinc-400">{r.club_name}</td>
-                  <td className="py-3 text-zinc-400">{new Date(r.event_date).toLocaleDateString()}</td>
+                  <td className="py-3 text-zinc-300 font-medium">{formatDate(r.event_date)}</td>
                   <td className="py-3">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                       r.attendance_status === 'PRESENT'

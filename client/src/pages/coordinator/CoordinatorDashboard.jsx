@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import api from '../../api/axios';
 import StatCard from '../../components/common/StatCard';
+import { formatDate } from '../../utils/dateUtils';
 
 const CoordinatorDashboard = () => {
   const { user } = useAuth();
@@ -143,7 +144,7 @@ const CoordinatorDashboard = () => {
               {data?.eventsBreakdown?.map((e) => (
                 <tr key={e.id} className="hover:bg-zinc-800/30 transition">
                   <td className="py-3 font-medium text-white max-w-[220px] truncate">{e.title}</td>
-                  <td className="py-3 text-zinc-400">{new Date(e.event_date).toLocaleDateString()}</td>
+                  <td className="py-3 text-zinc-300 font-medium">{formatDate(e.event_date)}</td>
                   <td className="py-3">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                       e.status === 'completed'

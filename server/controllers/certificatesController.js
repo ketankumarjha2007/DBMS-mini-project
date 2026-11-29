@@ -241,6 +241,7 @@ const verifyCertificatePublic = async (req, res, next) => {
       valid: true,
       message: 'Certificate authentic and verified by BMSIT&M campusEvents System.',
       data: {
+        id: cert.id,
         certificateNumber: cert.certificate_number,
         verificationHash: cert.verification_hash,
         studentName: cert.student_name,

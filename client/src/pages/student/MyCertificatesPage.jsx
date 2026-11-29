@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Award, Download, ExternalLink, Calendar, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import api from '../../api/axios';
+import { formatDate } from '../../utils/dateUtils';
 
 const MyCertificatesPage = () => {
   const [certificates, setCertificates] = useState([]);
@@ -79,8 +80,8 @@ const MyCertificatesPage = () => {
                     <CheckCircle2 className="w-3 h-3" />
                     <span>Verified Credential</span>
                   </span>
-                  <span className="text-[10px] text-zinc-500 font-mono">
-                    Issued: {new Date(cert.issue_date).toLocaleDateString()}
+                  <span className="text-[10px] text-zinc-400 font-mono">
+                    Issued: {formatDate(cert.issue_date)}
                   </span>
                 </div>
 

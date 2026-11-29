@@ -205,9 +205,15 @@ const cancelRegistration = async (req, res, next) => {
     const studentId = req.user.student_id;
 
     const [reg] = await pool.query(
-      `SELECT r.id, r.event_id, e.event_date, e.title 
+      `SELECT 
+        r.id, r.event_id, r.status AS registration_status, 
+        e.event_date, e.title,
+        IFNULL(a.status, 'NOT_MARKED') AS attendance_status,
+        cert.id AS certificate_id
        FROM registrations r 
        JOIN events e ON r.event_id = e.id 
+       LEFT JOIN attendance a ON r.id = a.registration_id
+       LEFT JOIN certificates cert ON r.id = cert.registration_id
        WHERE r.id = ? AND r.student_id = ?`,
       [id, studentId]
     );
@@ -216,7 +222,20 @@ const cancelRegistration = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Registration not found or unauthorized.' });
     }
 
-    if (new Date(reg[0].event_date) <= new Date()) {
+    // STRICT INVARIANT: If student already attended (marked PRESENT) or certificate exists, cancellation is strictly forbidden!
+    if (reg[0].attendance_status === 'PRESENT' || reg[0].certificate_id) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot cancel registration: You have already attended this event and your attendance is recorded.'
+      });
+    }
+
+    // Check if event date has already passed or is today
+    const eventDate = new Date(reg[0].event_date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    eventDate.setHours(0, 0, 0, 0);
+    if (eventDate <= today) {
       return res.status(400).json({
         success: false,
         message: 'Cannot cancel registration on or after the event date.'
@@ -230,7 +249,7 @@ const cancelRegistration = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: `Registration for "${reg[0].title}" has been cancelled.`
+      message: `Registration for "${reg[0].title}" has been successfully cancelled.`
     });
   } catch (error) {
     next(error);

@@ -5,6 +5,7 @@ import {
   Users, CheckCircle2, MapPin, Database, Sparkles, Building2, ExternalLink
 } from 'lucide-react';
 import api from '../api/axios';
+import { formatFullDate } from '../utils/dateUtils';
 
 const LandingPage = () => {
   const [featuredEvents, setFeaturedEvents] = useState([]);
@@ -186,7 +187,7 @@ const LandingPage = () => {
                     <div className="mt-4 pt-3 border-t border-zinc-800/80 space-y-1.5 text-xs text-zinc-400">
                       <div className="flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                        <span>{new Date(evt.event_date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                        <span>{formatFullDate(evt.event_date)}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <MapPin className="w-3.5 h-3.5 text-zinc-500" />

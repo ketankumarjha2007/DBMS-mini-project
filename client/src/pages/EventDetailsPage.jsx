@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import api from '../api/axios';
 import QRPassModal from '../components/common/QRPassModal';
+import { formatFullDate, formatTimeRange } from '../utils/dateUtils';
 
 const EventDetailsPage = () => {
   const { id } = useParams();
@@ -155,8 +156,8 @@ const EventDetailsPage = () => {
             </div>
             <div>
               <p className="text-[10px] uppercase font-semibold text-zinc-500">Event Date</p>
-              <p className="font-semibold text-white mt-0.5">{new Date(event.event_date).toLocaleDateString()}</p>
-              <p className="text-zinc-400 text-[11px]">{event.start_time?.substring(0, 5)} - {event.end_time?.substring(0, 5)}</p>
+              <p className="font-semibold text-white mt-0.5">{formatFullDate(event.event_date)}</p>
+              <p className="text-zinc-400 text-[11px]">{formatTimeRange(event.start_time, event.end_time)}</p>
             </div>
           </div>
 

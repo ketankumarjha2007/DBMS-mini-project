@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Ticket, QrCode, Calendar, MapPin, Award, XCircle, Search, AlertCircle, CheckCircle2 } from 'lucide-react';
 import api from '../../api/axios';
 import QRPassModal from '../../components/common/QRPassModal';
+import { formatDate, formatTimeRange } from '../../utils/dateUtils';
 
 const MyRegistrationsPage = () => {
   const [registrations, setRegistrations] = useState([]);
@@ -117,7 +118,7 @@ const MyRegistrationsPage = () => {
                   <div className="mt-3 space-y-1.5 text-xs text-zinc-400">
                     <p className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>{new Date(r.event_date).toLocaleDateString()} • {r.start_time?.substring(0, 5)} - {r.end_time?.substring(0, 5)}</span>
+                      <span>{formatDate(r.event_date)} • {formatTimeRange(r.start_time, r.end_time)}</span>
                     </p>
                     <p className="flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-zinc-500" />
@@ -138,7 +139,7 @@ const MyRegistrationsPage = () => {
                     <span>View Entry QR</span>
                   </button>
 
-                  {!isPast && r.registration_status === 'confirmed' && (
+                  {!isPast && r.registration_status === 'confirmed' && r.attendance_status !== 'PRESENT' && !r.certificate_id && (
                     <button
                       onClick={() => handleCancel(r.registration_id, r.event_title)}
                       className="px-3 py-2 rounded-xl border border-zinc-700 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 text-xs font-semibold transition"

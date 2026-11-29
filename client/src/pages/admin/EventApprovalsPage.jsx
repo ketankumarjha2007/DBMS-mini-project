@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CheckSquare, CheckCircle, XCircle, Clock, MapPin, Users, Calendar, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
+import { formatDate, formatTimeRange } from '../../utils/dateUtils';
 
 const EventApprovalsPage = () => {
   const [events, setEvents] = useState([]);
@@ -114,7 +115,7 @@ const EventApprovalsPage = () => {
                 <div className="mt-4 pt-4 border-t border-zinc-800/80 space-y-2 text-xs text-zinc-400">
                   <div className="flex items-center gap-2">
                     <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                    <span>{new Date(e.event_date).toLocaleDateString()} • {e.start_time?.substring(0, 5)} - {e.end_time?.substring(0, 5)}</span>
+                    <span>{formatDate(e.event_date)} • {formatTimeRange(e.start_time, e.end_time)}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <MapPin className="w-3.5 h-3.5 text-zinc-500" />

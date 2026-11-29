@@ -5,6 +5,7 @@ import {
   QrCode, Clock, ShieldCheck, Download, AlertCircle, CheckCircle2 
 } from 'lucide-react';
 import api from '../../api/axios';
+import { formatFullDate } from '../../utils/dateUtils';
 
 const EventAttendeesPage = () => {
   const { eventId } = useParams();
@@ -96,7 +97,7 @@ const EventAttendeesPage = () => {
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-white mt-2">{event?.title || 'Event Roster'}</h1>
           <p className="text-xs text-zinc-400 mt-1">
-            {event?.venue_name} • {event?.event_date ? new Date(event.event_date).toLocaleDateString() : ''}
+            {event?.venue_name} • {event?.event_date ? formatFullDate(event.event_date) : ''}
           </p>
         </div>
 

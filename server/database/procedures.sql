@@ -129,6 +129,7 @@ proc_label: BEGIN
     DECLARE v_student_id INT;
     DECLARE v_current_status VARCHAR(20);
     DECLARE v_reg_status VARCHAR(20);
+    DECLARE v_event_date DATE;
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -140,6 +141,38 @@ proc_label: BEGIN
     END;
 
     START TRANSACTION;
+
+    -- Strict Invariant: Attendance can ONLY be marked on the date of the event
+    SELECT event_date INTO v_event_date
+    FROM events
+    WHERE id = p_event_id;
+
+    IF v_event_date IS NULL THEN
+        ROLLBACK;
+        SET p_status_code = 'ERR_EVENT_NOT_FOUND';
+        SET p_student_name = NULL;
+        SET p_student_usn = NULL;
+        SET p_message = 'Event record not found.';
+        LEAVE proc_label;
+    END IF;
+
+    IF CURDATE() < v_event_date THEN
+        ROLLBACK;
+        SET p_status_code = 'ERR_DATE_EARLY';
+        SET p_student_name = NULL;
+        SET p_student_usn = NULL;
+        SET p_message = CONCAT('Attendance cannot be marked before the event date (', DATE_FORMAT(v_event_date, '%d-%m-%Y'), '). Early check-in is not permitted.');
+        LEAVE proc_label;
+    END IF;
+
+    IF CURDATE() > v_event_date THEN
+        ROLLBACK;
+        SET p_status_code = 'ERR_DATE_EXPIRED';
+        SET p_student_name = NULL;
+        SET p_student_usn = NULL;
+        SET p_message = CONCAT('Attendance cannot be marked after the event date (', DATE_FORMAT(v_event_date, '%d-%m-%Y'), ') has passed.');
+        LEAVE proc_label;
+    END IF;
 
     -- Lookup registration by event and token
     SELECT r.id, r.student_id, r.status, u.full_name, s.usn
