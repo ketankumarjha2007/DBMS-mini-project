@@ -9,7 +9,7 @@ A production-grade, full-stack relational database web application engineered fo
 **Academic Course:** Database Management Systems (Course Code: 1BCS303)  
 **Institution:** BMS Institute of Technology & Management (BMSIT&M), Yelahanka, Bengaluru  
 **Department:** Computer Science & Engineering | Academic Year: 2026 – 2027  
-**Candidate:** Ketan Kumar Jha (USN: 1BY23CS001) | **Faculty Mentor:** Prof. Malini M  
+**Candidate:** Ketan Kumar Jha (USN: 1BY23CS148) | **Faculty Mentor:** Prof. Malini M  
 
 [![MySQL 8.0](https://img.shields.io/badge/MySQL-8.0_InnoDB-blue.svg?logo=mysql)](https://dev.mysql.com/)
 [![React 18](https://img.shields.io/badge/Frontend-React_18_+_Vite-61dafb.svg?logo=react)](https://react.dev/)
