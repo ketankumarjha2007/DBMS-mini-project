@@ -4,7 +4,7 @@ const path = require('path');
 const QRCode = require('qrcode');
 
 /**
- * Generates an authentic landscape PDF certificate with PDFKit
+ * Generates an executive, luxury academic certificate (strictly 1 page, A4 Landscape)
  * @param {Object} certData - Certificate details
  * @returns {Promise<string>} relative file path of generated PDF
  */
@@ -29,126 +29,235 @@ async function generatePDFCertificate({
       const filePath = path.join(outputDir, fileName);
       const relativePath = `uploads/certificates/${fileName}`;
 
-      // A4 Landscape: 841.89 x 595.28 points
+      // A4 Landscape dimensions: exactly 841.89 x 595.28 points
+      // Disable autoFirstPage margins so content never triggers an unwanted 2nd page!
       const doc = new PDFDocument({
         size: 'A4',
         layout: 'landscape',
-        margins: { top: 30, bottom: 30, left: 30, right: 30 }
+        margin: 0,
+        autoFirstPage: true,
+        bufferPages: true
       });
 
       const writeStream = fs.createWriteStream(filePath);
       doc.pipe(writeStream);
 
-      const width = doc.page.width;
-      const height = doc.page.height;
+      const width = doc.page.width;   // 841.89
+      const height = doc.page.height; // 595.28
 
-      // 1. Draw Outer Border and Decorative Frame
-      doc.rect(20, 20, width - 40, height - 40)
-         .lineWidth(3)
-         .strokeColor('#1E293B')
+      // =========================================================================
+      // 1. BACKGROUND & ORNATE BORDERS
+      // =========================================================================
+      // Warm ivory background fill
+      doc.rect(0, 0, width, height).fill('#FCFDFE');
+
+      // Primary Deep Navy Outer Border
+      doc.rect(18, 18, width - 36, height - 36)
+         .lineWidth(3.5)
+         .strokeColor('#0F172A')
          .stroke();
 
+      // Secondary Royal Gold Inner Border
       doc.rect(26, 26, width - 52, height - 52)
          .lineWidth(1)
-         .strokeColor('#6957F5')
+         .strokeColor('#D4AF37')
          .stroke();
 
-      // Corner Accents
-      const cornerSize = 25;
-      doc.rect(20, 20, cornerSize, cornerSize).fill('#6957F5');
-      doc.rect(width - 20 - cornerSize, 20, cornerSize, cornerSize).fill('#6957F5');
-      doc.rect(20, height - 20 - cornerSize, cornerSize, cornerSize).fill('#6957F5');
-      doc.rect(width - 20 - cornerSize, height - 20 - cornerSize, cornerSize, cornerSize).fill('#6957F5');
+      // Third Subtle Hairline Frame
+      doc.rect(30, 30, width - 60, height - 60)
+         .lineWidth(0.5)
+         .strokeColor('#E2E8F0')
+         .stroke();
 
-      // 2. Header & Branding
+      // Corner Ornaments (Luxury Brass & Navy geometric brackets)
+      const drawCornerBracket = (x, y, xDir, yDir) => {
+        const size = 30;
+        doc.save();
+        // Gold corner accent block
+        doc.rect(x, y, xDir * 8, yDir * 8).fill('#D4AF37');
+        // Decorative lines extending from corner
+        doc.moveTo(x + xDir * 12, y)
+           .lineTo(x + xDir * size, y)
+           .lineWidth(1.5)
+           .strokeColor('#0F172A')
+           .stroke();
+        doc.moveTo(x, y + yDir * 12)
+           .lineTo(x, y + yDir * size)
+           .lineWidth(1.5)
+           .strokeColor('#0F172A')
+           .stroke();
+        doc.restore();
+      };
+
+      drawCornerBracket(26, 26, 1, 1);
+      drawCornerBracket(width - 26, 26, -1, 1);
+      drawCornerBracket(26, height - 26, 1, -1);
+      drawCornerBracket(width - 26, height - 26, -1, -1);
+
+      // =========================================================================
+      // 2. INSTITUTIONAL CREST & HEADER
+      // =========================================================================
+      // Drawn Central Gold Medallion Crest
+      const crestY = 52;
+      doc.circle(width / 2, crestY, 14).lineWidth(1.2).strokeColor('#D4AF37').stroke();
+      doc.circle(width / 2, crestY, 11).lineWidth(0.5).strokeColor('#0F172A').stroke();
+      doc.font('Helvetica-Bold').fontSize(11).fillColor('#D4AF37').text('★', (width / 2) - 4, crestY - 5);
+
+      // Institution Name
       doc.font('Helvetica-Bold')
-         .fontSize(16)
-         .fillColor('#6957F5')
-         .text('BMS INSTITUTE OF TECHNOLOGY & MANAGEMENT', 0, 50, { align: 'center' });
-
-      doc.font('Helvetica')
-         .fontSize(10)
-         .fillColor('#64748B')
-         .text('Department of Computer Science and Engineering | campusEvents System', { align: 'center' });
-
-      doc.moveDown(1);
-
-      // 3. Certificate Title
-      doc.font('Helvetica-Bold')
-         .fontSize(28)
+         .fontSize(17)
          .fillColor('#0F172A')
-         .text('CERTIFICATE OF PARTICIPATION', { align: 'center' });
+         .text('BMS INSTITUTE OF TECHNOLOGY & MANAGEMENT', 0, 75, {
+           align: 'center',
+           characterSpacing: 1.2
+         });
 
+      // Sub-institution details
       doc.font('Helvetica')
-         .fontSize(12)
+         .fontSize(8.5)
+         .fillColor('#64748B')
+         .text('Autonomous Institute Affiliated to VTU, Belagavi | Approved by AICTE, New Delhi | Accredited by NAAC (A+ Grade)', 0, 96, {
+           align: 'center',
+           characterSpacing: 0.5
+         });
+
+      doc.font('Helvetica-Bold')
+         .fontSize(9)
          .fillColor('#475569')
-         .text('This is proudly presented to', { align: 'center' });
+         .text('DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING', 0, 109, {
+           align: 'center',
+           characterSpacing: 0.8
+         });
 
-      doc.moveDown(0.6);
+      // Ornate Gold Horizontal Divider Ribbon
+      const dividerY = 126;
+      doc.moveTo(width / 2 - 180, dividerY).lineTo(width / 2 + 180, dividerY).lineWidth(0.8).strokeColor('#D4AF37').stroke();
+      doc.circle(width / 2, dividerY, 3).fill('#D4AF37');
+      doc.circle(width / 2 - 70, dividerY, 2).fill('#D4AF37');
+      doc.circle(width / 2 + 70, dividerY, 2).fill('#D4AF37');
 
-      // 4. Student Name & USN
+      // =========================================================================
+      // 3. CERTIFICATE TITLE
+      // =========================================================================
       doc.font('Helvetica-Bold')
          .fontSize(24)
-         .fillColor('#6957F5')
-         .text(studentName.toUpperCase(), { align: 'center', underline: true });
+         .fillColor('#0F172A')
+         .text('CERTIFICATE OF PARTICIPATION', 0, 140, {
+           align: 'center',
+           characterSpacing: 2
+         });
 
+      doc.font('Helvetica-Oblique')
+         .fontSize(10.5)
+         .fillColor('#64748B')
+         .text('This is proudly presented in recognition of commendable participation to', 0, 172, {
+           align: 'center'
+         });
+
+      // =========================================================================
+      // 4. RECIPIENT NAME & ACADEMIC CREDENTIALS
+      // =========================================================================
+      // Recipient Name
+      const studentDisplayName = studentName.trim().toUpperCase();
       doc.font('Helvetica-Bold')
-         .fontSize(12)
+         .fontSize(25)
+         .fillColor('#0F172A')
+         .text(studentDisplayName, 0, 196, {
+           align: 'center',
+           characterSpacing: 1.5
+         });
+
+      // Gold underline for recipient name
+      const nameWidth = Math.min(420, Math.max(220, doc.widthOfString(studentDisplayName) + 40));
+      const lineX = (width - nameWidth) / 2;
+      doc.moveTo(lineX, 227).lineTo(lineX + nameWidth, 227).lineWidth(1.2).strokeColor('#D4AF37').stroke();
+
+      // Student USN & Department
+      doc.font('Helvetica-Bold')
+         .fontSize(11)
          .fillColor('#334155')
-         .text(`USN: ${studentUsn}`, { align: 'center' });
+         .text(`USN: ${studentUsn}  •  Department of Computer Science & Engineering`, 0, 235, {
+           align: 'center',
+           characterSpacing: 0.5
+         });
 
-      doc.moveDown(0.8);
-
-      // 5. Body Text
-      const formattedDate = new Date(eventDate).toLocaleDateString('en-US', {
-        year: 'numeric',
+      // =========================================================================
+      // 5. CITATION BODY TEXT
+      // =========================================================================
+      const formattedDate = new Date(eventDate).toLocaleDateString('en-GB', {
+        day: 'numeric',
         month: 'long',
-        day: 'numeric'
+        year: 'numeric'
       });
 
-      const bodyText = `for actively participating in the event "${eventTitle}", organized by ${clubName} at BMS Institute of Technology & Management on ${formattedDate}.`;
+      const bodyText = `for actively participating in the campus event "${eventTitle}", organized by ${clubName} at BMS Institute of Technology & Management on ${formattedDate}. The participant has demonstrated commendable engagement and technical aptitude.`;
 
       doc.font('Helvetica')
-         .fontSize(13)
+         .fontSize(11)
          .fillColor('#334155')
-         .text(bodyText, 90, doc.y, {
-           width: width - 180,
+         .text(bodyText, 100, 260, {
+           width: width - 200,
            align: 'center',
            lineGap: 4
          });
 
-      // 6. Generate Verification QR Code
+      // =========================================================================
+      // 6. VALIDATION & SIGNATURE SECTIONS
+      // =========================================================================
+      const sigY = height - 145; // ~450pt
+
+      // Left Signature: Club Coordinator
+      const leftSigX = 85;
+      doc.moveTo(leftSigX, sigY).lineTo(leftSigX + 160, sigY).lineWidth(1).strokeColor('#94A3B8').stroke();
+      doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#0F172A').text(clubName, leftSigX, sigY + 6, { width: 160, align: 'center' });
+      doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text('Faculty / Club Coordinator', leftSigX, sigY + 20, { width: 160, align: 'center' });
+
+      // Center: Official System Verification Seal Badge
+      const sealCenterX = width / 2;
+      const sealCenterY = sigY + 8;
+      doc.circle(sealCenterX, sealCenterY, 32).lineWidth(1.5).strokeColor('#D4AF37').stroke();
+      doc.circle(sealCenterX, sealCenterY, 28).lineWidth(0.5).strokeColor('#0F172A').stroke();
+      doc.circle(sealCenterX, sealCenterY, 26).fill('#F8FAFC');
+      doc.font('Helvetica-Bold').fontSize(8).fillColor('#D4AF37').text('OFFICIAL SEAL', sealCenterX - 30, sealCenterY - 14, { width: 60, align: 'center' });
+      doc.font('Helvetica-Bold').fontSize(6.5).fillColor('#0F172A').text('BMSIT&M', sealCenterX - 25, sealCenterY - 3, { width: 50, align: 'center' });
+      doc.font('Helvetica-Bold').fontSize(6).fillColor('#10B981').text('VERIFIED', sealCenterX - 25, sealCenterY + 6, { width: 50, align: 'center' });
+
+      // Right Signature: Dean Student Affairs
+      const rightSigX = width - 245;
+      doc.moveTo(rightSigX, sigY).lineTo(rightSigX + 160, sigY).lineWidth(1).strokeColor('#94A3B8').stroke();
+      doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#0F172A').text('Dr. Rajeshwari K', rightSigX, sigY + 6, { width: 160, align: 'center' });
+      doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text('Dean, Student Affairs', rightSigX, sigY + 20, { width: 160, align: 'center' });
+
+      // =========================================================================
+      // 7. EMBEDDED HIGH-RESOLUTION QR CODE & SECURITY STRIP
+      // =========================================================================
       const verifyUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/verify/${certificateNumber}`;
-      const qrDataUrl = await QRCode.toDataURL(verifyUrl, { margin: 1, width: 100 });
+      const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
+        margin: 1,
+        width: 140,
+        color: { dark: '#0F172A', light: '#FFFFFF' }
+      });
       const qrBuffer = Buffer.from(qrDataUrl.split(',')[1], 'base64');
 
-      // Embed QR code on the bottom-right
-      const qrX = width - 150;
-      const qrY = height - 145;
-      doc.image(qrBuffer, qrX, qrY, { width: 85, height: 85 });
+      // Place compact QR code on bottom right above footer
+      const qrX = width - 105;
+      const qrY = height - 100;
+      doc.image(qrBuffer, qrX, qrY, { width: 65, height: 65 });
+      doc.font('Helvetica-Bold').fontSize(6.5).fillColor('#0F172A').text('SCAN TO VERIFY', qrX - 5, qrY + 67, { width: 75, align: 'center' });
 
-      doc.font('Helvetica')
-         .fontSize(8)
-         .fillColor('#64748B')
-         .text('Scan to Verify', qrX, qrY + 88, { width: 85, align: 'center' });
+      // Bottom Security Footprint Strip (Clean single line, strictly above margin)
+      const footerY = height - 42;
+      doc.moveTo(40, footerY - 5).lineTo(width - 120, footerY - 5).lineWidth(0.5).strokeColor('#E2E8F0').stroke();
 
-      // 7. Signatures and Metadata on Bottom Left
-      const sigY = height - 110;
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#0F172A')
+         .text('CERTIFICATE ID: ', 40, footerY, { continued: true })
+         .font('Courier-Bold').fillColor('#334155').text(`${certificateNumber}   `, { continued: true })
+         .font('Helvetica-Bold').fillColor('#0F172A').text('ISSUED: ', { continued: true })
+         .font('Helvetica').fillColor('#334155').text(`${new Date(issueDate).toLocaleDateString('en-GB')}   `, { continued: true })
+         .font('Helvetica-Bold').fillColor('#0F172A').text('SHA-256 HASH: ', { continued: true })
+         .font('Courier').fillColor('#64748B').text(`${verificationHash.substring(0, 32)}...`);
 
-      // Signature 1: Club Coordinator
-      doc.moveTo(100, sigY).lineTo(250, sigY).lineWidth(1).strokeColor('#94A3B8').stroke();
-      doc.font('Helvetica-Bold').fontSize(10).fillColor('#0F172A').text(clubName, 100, sigY + 5, { width: 150, align: 'center' });
-      doc.font('Helvetica').fontSize(8).fillColor('#64748B').text('Faculty / Club Coordinator', 100, sigY + 18, { width: 150, align: 'center' });
-
-      // Signature 2: Dean / Principal
-      doc.moveTo(330, sigY).lineTo(480, sigY).lineWidth(1).strokeColor('#94A3B8').stroke();
-      doc.font('Helvetica-Bold').fontSize(10).fillColor('#0F172A').text('Dr. Rajeshwari K', 330, sigY + 5, { width: 150, align: 'center' });
-      doc.font('Helvetica').fontSize(8).fillColor('#64748B').text('Dean, Student Affairs', 330, sigY + 18, { width: 150, align: 'center' });
-
-      // 8. Footer Metadata
-      doc.font('Helvetica').fontSize(8).fillColor('#94A3B8')
-         .text(`Certificate No: ${certificateNumber} | Issued: ${new Date(issueDate).toISOString().split('T')[0]} | Hash: ${verificationHash.substring(0, 16)}...`, 50, height - 38);
-
+      // Finalize the 1-page PDF document
       doc.end();
 
       writeStream.on('finish', () => resolve(relativePath));

@@ -44,3 +44,25 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
 }
+
+/* Print Media Stylesheet for Flawless Academic Credentials */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 1.2cm;
+  }
+  html, body {
+    background-color: #ffffff !important;
+    color: #09090b !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  nav, footer {
+    display: none !important;
+  }
+  #certificate-print-area {
+    margin: 0 auto !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+}
