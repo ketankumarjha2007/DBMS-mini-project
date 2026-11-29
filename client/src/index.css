@@ -45,6 +45,89 @@
   background: #3f3f46;
 }
 
+/* Optical QR Scanner Viewfinder & Laser HUD */
+@keyframes laserSweep {
+  0% {
+    top: 5%;
+    opacity: 0.6;
+  }
+  50% {
+    top: 90%;
+    opacity: 1;
+  }
+  100% {
+    top: 5%;
+    opacity: 0.6;
+  }
+}
+
+.animate-laser {
+  animation: laserSweep 2s ease-in-out infinite;
+}
+
+#qr-reader {
+  border: none !important;
+  background: transparent !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+#qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 1rem !important;
+}
+
+#qr-reader img {
+  display: none !important;
+}
+
+#qr-reader__scan_region {
+  background: transparent !important;
+}
+
+#qr-reader__dashboard {
+  background: transparent !important;
+  color: #e4e4e7 !important;
+  padding: 8px !important;
+}
+
+#qr-reader button {
+  background-color: #27272a !important;
+  color: #fafafa !important;
+  border: 1px solid #3f3f46 !important;
+  padding: 8px 16px !important;
+  border-radius: 0.75rem !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  margin: 4px !important;
+}
+
+#qr-reader button:hover {
+  background-color: #3f3f46 !important;
+  border-color: #52525b !important;
+}
+
+#qr-reader select {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  border: 1px solid #3f3f46 !important;
+  padding: 6px 12px !important;
+  border-radius: 0.5rem !important;
+  font-size: 12px !important;
+  margin: 4px !important;
+}
+
+#qr-reader a {
+  color: #34d399 !important;
+  font-weight: 500 !important;
+  text-decoration: underline !important;
+  font-size: 12px !important;
+}
+
 /* Print Media Stylesheet for Flawless Academic Credentials */
 @media print {
   @page {
