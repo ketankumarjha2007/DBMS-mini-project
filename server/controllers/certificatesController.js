@@ -134,7 +134,45 @@ const getMyCertificates = async (req, res, next) => {
   }
 };
 
-// GET /api/certificates/:id/download (Download PDF File)
+// Helper to send PDF file safely and regenerate on the fly if needed
+const deliverCertificatePDF = async (cert, res) => {
+  let absolutePath = path.join(__dirname, '..', cert.pdf_file_path);
+
+  // If PDF doesn't exist on disk (e.g. fresh clone or missing file), regenerate it dynamically
+  if (!fs.existsSync(absolutePath)) {
+    const [fullData] = await pool.query(
+      `SELECT cert.*, u.full_name AS student_name, s.usn AS student_usn, e.title AS event_title, e.event_date, c.club_name
+       FROM certificates cert
+       JOIN students s ON cert.student_id = s.id
+       JOIN users u ON s.user_id = u.id
+       JOIN events e ON cert.event_id = e.id
+       JOIN clubs c ON e.club_id = c.id
+       WHERE cert.id = ?`,
+      [cert.id]
+    );
+    if (fullData.length > 0) {
+      await generatePDFCertificate({
+        certificateNumber: fullData[0].certificate_number,
+        verificationHash: fullData[0].verification_hash,
+        studentName: fullData[0].student_name,
+        studentUsn: fullData[0].student_usn,
+        eventTitle: fullData[0].event_title,
+        eventDate: fullData[0].event_date,
+        clubName: fullData[0].club_name,
+        issueDate: fullData[0].issue_date
+      });
+    }
+  }
+
+  // Increment download count in MySQL
+  await pool.query('UPDATE certificates SET download_count = download_count + 1 WHERE id = ?', [cert.id]);
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${cert.certificate_number}.pdf"`);
+  return res.sendFile(absolutePath);
+};
+
+// GET /api/certificates/:id/download (Download PDF by ID)
 const downloadCertificate = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -152,48 +190,32 @@ const downloadCertificate = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Certificate not found.' });
     }
 
-    const cert = certs[0];
+    return await deliverCertificatePDF(certs[0], res);
+  } catch (error) {
+    next(error);
+  }
+};
 
-    // Authorization: Student can only download their own certificate, unless coordinator/admin
-    if (req.user.role === 'student' && cert.student_user_id !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'Unauthorized to download this certificate.' });
+// GET /api/certificates/public-download/:identifier (Public Download by Cert Number, Hash, or ID)
+const downloadCertificatePublic = async (req, res, next) => {
+  try {
+    const { identifier } = req.params;
+    const cleanId = identifier.trim();
+
+    const [certs] = await pool.query(
+      `SELECT cert.*, s.user_id AS student_user_id, e.club_id
+       FROM certificates cert
+       JOIN students s ON cert.student_id = s.id
+       JOIN events e ON cert.event_id = e.id
+       WHERE cert.certificate_number = ? OR cert.verification_hash = ? OR cert.id = ?`,
+      [cleanId, cleanId, isNaN(cleanId) ? -1 : parseInt(cleanId, 10)]
+    );
+
+    if (certs.length === 0) {
+      return res.status(404).json({ success: false, message: 'Certificate not found.' });
     }
 
-    // Resolve file path
-    let absolutePath = path.join(__dirname, '..', cert.pdf_file_path);
-
-    // If PDF doesn't exist on disk (e.g. from initial seed data), generate it on the fly!
-    if (!fs.existsSync(absolutePath)) {
-      const [fullData] = await pool.query(
-        `SELECT cert.*, u.full_name AS student_name, s.usn AS student_usn, e.title AS event_title, e.event_date, c.club_name
-         FROM certificates cert
-         JOIN students s ON cert.student_id = s.id
-         JOIN users u ON s.user_id = u.id
-         JOIN events e ON cert.event_id = e.id
-         JOIN clubs c ON e.club_id = c.id
-         WHERE cert.id = ?`,
-        [id]
-      );
-      if (fullData.length > 0) {
-        await generatePDFCertificate({
-          certificateNumber: fullData[0].certificate_number,
-          verificationHash: fullData[0].verification_hash,
-          studentName: fullData[0].student_name,
-          studentUsn: fullData[0].student_usn,
-          eventTitle: fullData[0].event_title,
-          eventDate: fullData[0].event_date,
-          clubName: fullData[0].club_name,
-          issueDate: fullData[0].issue_date
-        });
-      }
-    }
-
-    // Increment download count in MySQL
-    await pool.query('UPDATE certificates SET download_count = download_count + 1 WHERE id = ?', [id]);
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${cert.certificate_number}.pdf"`);
-    return res.sendFile(absolutePath);
+    return await deliverCertificatePDF(certs[0], res);
   } catch (error) {
     next(error);
   }
@@ -263,5 +285,6 @@ module.exports = {
   generateCertificate,
   getMyCertificates,
   downloadCertificate,
+  downloadCertificatePublic,
   verifyCertificatePublic
 };

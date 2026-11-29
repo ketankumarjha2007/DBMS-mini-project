@@ -17,6 +17,7 @@ const VerifyCertificatePage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [copiedHash, setCopiedHash] = useState(false);
   const [copiedSerial, setCopiedSerial] = useState(false);
 
@@ -74,19 +75,34 @@ const VerifyCertificatePage = () => {
 
   const handleDownload = async (certId, certNumber) => {
     try {
-      const response = await fetch(`/api/certificates/${certId}/download`);
-      if (!response.ok) throw new Error('Download failed');
+      setDownloading(true);
+      const token = localStorage.getItem('campusevents_token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const targetParam = encodeURIComponent(certNumber || certId);
+      
+      let response = await fetch(`/api/certificates/public-download/${targetParam}`, { headers });
+      if (!response.ok && certId) {
+        response = await fetch(`/api/certificates/${certId}/download`, { headers });
+      }
+
+      if (!response.ok) {
+        throw new Error(`Download failed with status ${response.status}`);
+      }
+
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${certNumber}.pdf`;
+      a.download = `${certNumber || 'Official_Certificate'}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      alert('Unable to download certificate file.');
+      console.error('Certificate download error:', err);
+      alert('Unable to download certificate file. Please try printing the verified credential instead.');
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -326,15 +342,14 @@ const VerifyCertificatePage = () => {
 
               {/* 3. Action Toolbar (Strictly Hidden on Print) */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 print:hidden">
-                {certificate.id && (
-                  <button
-                    onClick={() => handleDownload(certificate.id, certificate.certificateNumber)}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Download Official PDF Certificate</span>
-                  </button>
-                )}
+                <button
+                  disabled={downloading}
+                  onClick={() => handleDownload(certificate.id, certificate.certificateNumber)}
+                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-60 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition"
+                >
+                  <Download className={`w-4 h-4 ${downloading ? 'animate-bounce' : ''}`} />
+                  <span>{downloading ? 'Preparing Official PDF...' : 'Download Official PDF Certificate'}</span>
+                </button>
                 <button
                   onClick={() => window.print()}
                   className="w-full sm:w-auto px-6 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-semibold text-xs border border-zinc-700 flex items-center justify-center gap-2 transition"

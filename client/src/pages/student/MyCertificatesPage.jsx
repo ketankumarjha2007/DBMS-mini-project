@@ -8,6 +8,8 @@ const MyCertificatesPage = () => {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const [downloadingId, setDownloadingId] = useState(null);
+
   useEffect(() => {
     fetchCertificates();
   }, []);
@@ -28,24 +30,31 @@ const MyCertificatesPage = () => {
 
   const handleDownload = async (certId, certNumber) => {
     try {
+      setDownloadingId(certId);
       const token = localStorage.getItem('campusevents_token');
-      const response = await fetch(`/api/certificates/${certId}/download`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const targetParam = encodeURIComponent(certNumber || certId);
+
+      let response = await fetch(`/api/certificates/public-download/${targetParam}`, { headers });
+      if (!response.ok && certId) {
+        response = await fetch(`/api/certificates/${certId}/download`, { headers });
+      }
+
       if (!response.ok) throw new Error('Download failed');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${certNumber}.pdf`;
+      a.download = `${certNumber || 'certificate'}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (err) {
+      console.error('Download error:', err);
       alert('Failed to download certificate PDF.');
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -96,11 +105,12 @@ const MyCertificatesPage = () => {
 
               <div className="pt-4 border-t border-zinc-800 flex items-center gap-3">
                 <button
+                  disabled={downloadingId === cert.id}
                   onClick={() => handleDownload(cert.id, cert.certificate_number)}
-                  className="flex-1 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition"
+                  className="flex-1 py-2 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-60 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download PDF</span>
+                  <Download className={`w-3.5 h-3.5 ${downloadingId === cert.id ? 'animate-bounce' : ''}`} />
+                  <span>{downloadingId === cert.id ? 'Downloading...' : 'Download PDF'}</span>
                 </button>
 
                 <Link

@@ -2,7 +2,6 @@ const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
 const QRCode = require('qrcode');
-
 /**
  * Generates an executive, luxury academic certificate (strictly 1 page, A4 Landscape)
  * @param {Object} certData - Certificate details
