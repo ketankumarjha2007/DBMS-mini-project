@@ -265,7 +265,7 @@ DBMS Mini project/
 ---
 
 <div align="center">
-Developed with 💜 by <b>Ketan Kumar Jha</b> (1BY23CS001)<br>
+Developed with 💜 by <b>Ketan Kumar Jha</b> (1BY23CS148)<br>
 Department of Computer Science and Engineering<br>
 <b>BMS Institute of Technology & Management</b>, Bengaluru
 </div>
