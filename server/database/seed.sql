@@ -19,20 +19,20 @@ INSERT IGNORE INTO venues (id, venue_name, building, floor_level, capacity, faci
 (4, 'Turing Computing Lab', 'Academic Block 4, 2nd Floor', '2nd Floor', 80, '80 Desktop Workstations, LAN, Projector, High-speed Internet', TRUE),
 (5, 'Kalam Seminar Hall', 'Mechanical Science Block', 'Ground Floor', 120, 'Projector, Audio System, Air Conditioning', TRUE),
 (6, 'Campus Sports Ground', 'Sports Complex', 'Ground Floor', 1000, 'Floodlights, Spectator Pavilion, First Aid Station', TRUE);
--- Admin Account
+-- Admin Account (Default password: Ketan@2007 or Admin@123)
 INSERT INTO users (id, email, password_hash, role, full_name, is_active)
-VALUES (1, 'ketankumarjha70@gmail.com', '$2a$10$wW.K29y0dIffF6/Vj2i66.x.b8hXqH3g4pZ/l1q1mJdI8d9vQxQ6K', 'admin', 'Ketan Kumar Jha', TRUE)
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = 'admin', is_active = TRUE;
+VALUES (1, 'ketankumarjha70@gmail.com', '$2a$10$FUONIDSH8a4g3pNccnFAku7OeSHhXQ9pta5LZU3A0iR1Yi7W3DvwG', 'admin', 'Ketan Kumar Jha', TRUE)
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), full_name = VALUES(full_name), role = 'admin', is_active = TRUE;
 
--- Club Coordinator Account
+-- Club Coordinator Account (Default password: Ketan@2007 or Coord@123)
 INSERT INTO users (id, email, password_hash, role, full_name, is_active)
-VALUES (2, '25ug1bycs0839@bmsit.in', '$2a$10$wW.K29y0dIffF6/Vj2i66.x.b8hXqH3g4pZ/l1q1mJdI8d9vQxQ6K', 'coordinator', 'Technical Coordinator', TRUE)
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = 'coordinator', is_active = TRUE;
+VALUES (2, '25ug1bycs0839@bmsit.in', '$2a$10$FUONIDSH8a4g3pNccnFAku7OeSHhXQ9pta5LZU3A0iR1Yi7W3DvwG', 'coordinator', 'Technical Coordinator', TRUE)
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), full_name = VALUES(full_name), role = 'coordinator', is_active = TRUE;
 
--- Student Test Account
+-- Student Test Account (Default password: Ketan@2007 or Student@123)
 INSERT INTO users (id, email, password_hash, role, full_name, is_active)
-VALUES (3, 'student@bmsit.in', '$2a$10$wW.K29y0dIffF6/Vj2i66.x.b8hXqH3g4pZ/l1q1mJdI8d9vQxQ6K', 'student', 'Rohan Sharma', TRUE)
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = 'student', is_active = TRUE;
+VALUES (3, 'student@bmsit.in', '$2a$10$FUONIDSH8a4g3pNccnFAku7OeSHhXQ9pta5LZU3A0iR1Yi7W3DvwG', 'student', 'Rohan Sharma', TRUE)
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), full_name = VALUES(full_name), role = 'student', is_active = TRUE;
 
 -- Student Profile
 INSERT INTO students (id, user_id, usn, department, semester, section, phone)
