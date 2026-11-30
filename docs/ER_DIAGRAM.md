@@ -738,34 +738,58 @@ The **campusEvents** schema implements three core advanced EER patterns:
 
 ## 7. Relational Schema Mapping & Formal Notation
 
-The conceptual ER model maps directly to the formal relational database schema. In standard relational database notation:
-- Primary Key attributes are underlined: $\underline{\text{attribute}}$
-- Foreign Key attributes are marked with an asterisk: $\text{attribute}^*$
-- Unique candidate keys are designated with superscript: $\text{attribute}^{\text{UK}}$
+The conceptual ER model maps directly to the formal relational database schema. In academic and professional relational database documentation:
+- **Primary Key** attributes are underlined: `<u>attribute</u>`
+- **Foreign Key** attributes are marked with an asterisk: `attribute*`
+- **Unique Alternate Keys** are designated with superscript: `attribute`<sup>UK</sup>
 
-$$\text{USERS}(\underline{\text{id}}, \text{email}^{\text{UK}}, \text{password\_hash}, \text{role}, \text{full\_name}, \text{avatar\_url}, \text{is\_active}, \text{created\_at}, \text{updated\_at})$$
+### 7.1 Formal Relational Schema Catalog
 
-$$\text{STUDENTS}(\underline{\text{id}}, \text{user\_id}^{*\text{UK}}, \text{usn}^{\text{UK}}, \text{department}, \text{semester}, \text{section}, \text{phone}, \text{created\_at}, \text{updated\_at})$$
+1. **USERS** ( <u>id</u>, email<sup>UK</sup>, password_hash, role, full_name, avatar_url, is_active, created_at, updated_at )
+2. **STUDENTS** ( <u>id</u>, user_id*<sup>UK</sup>, usn<sup>UK</sup>, department, semester, section, phone, created_at, updated_at )  
+   *FK: `user_id` $\to$ `USERS(id)` ON DELETE CASCADE*
+3. **CLUBS** ( <u>id</u>, club_name<sup>UK</sup>, club_code<sup>UK</sup>, description, category, lead_coordinator_id*, logo_url, established_year, status, created_at, updated_at )  
+   *FK: `lead_coordinator_id` $\to$ `USERS(id)` ON DELETE SET NULL*
+4. **CLUB_COORDINATORS** ( <u>id</u>, club_id*, user_id*, designation, assigned_at )  
+   *Unique Constraint: `(club_id, user_id)`*  
+   *FK: `club_id` $\to$ `CLUBS(id)` ON DELETE CASCADE; `user_id` $\to$ `USERS(id)` ON DELETE CASCADE*
+5. **VENUES** ( <u>id</u>, venue_name<sup>UK</sup>, building, floor_level, capacity, facilities, is_available, created_at, updated_at )
+6. **EVENT_CATEGORIES** ( <u>id</u>, category_name<sup>UK</sup>, description, icon, created_at )
+7. **EVENTS** ( <u>id</u>, title, description, club_id*, category_id*, venue_id*, event_date, start_time, end_time, registration_deadline, max_capacity, registration_fee, banner_url, approval_status, rejection_reason, status, created_by*, created_at, updated_at )  
+   *FK: `club_id` $\to$ `CLUBS(id)` ON DELETE RESTRICT; `category_id` $\to$ `EVENT_CATEGORIES(id)` ON DELETE RESTRICT*  
+   *FK: `venue_id` $\to$ `VENUES(id)` ON DELETE RESTRICT; `created_by` $\to$ `USERS(id)` ON DELETE RESTRICT*
+8. **REGISTRATIONS** ( <u>id</u>, event_id*, student_id*, registration_token<sup>UK</sup>, qr_code_url, status, registered_at, cancelled_at )  
+   *Unique Constraint: `(event_id, student_id)`*  
+   *FK: `event_id` $\to$ `EVENTS(id)` ON DELETE CASCADE; `student_id` $\to$ `STUDENTS(id)` ON DELETE CASCADE*
+9. **ATTENDANCE** ( <u>id</u>, registration_id*<sup>UK</sup>, event_id*, student_id*, status, verification_method, marked_at, marked_by*, remarks, created_at )  
+   *FK: `registration_id` $\to$ `REGISTRATIONS(id)` ON DELETE CASCADE; `event_id` $\to$ `EVENTS(id)` ON DELETE CASCADE*  
+   *FK: `student_id` $\to$ `STUDENTS(id)` ON DELETE CASCADE; `marked_by` $\to$ `USERS(id)` ON DELETE SET NULL*
+10. **CERTIFICATES** ( <u>id</u>, registration_id*<sup>UK</sup>, event_id*, student_id*, certificate_number<sup>UK</sup>, verification_hash<sup>UK</sup>, issue_date, pdf_file_path, download_count, created_at )  
+    *FK: `registration_id` $\to$ `REGISTRATIONS(id)` ON DELETE CASCADE; `event_id` $\to$ `EVENTS(id)` ON DELETE CASCADE*  
+    *FK: `student_id` $\to$ `STUDENTS(id)` ON DELETE CASCADE*
+11. **NOTIFICATIONS** ( <u>id</u>, user_id*, title, message, type, is_read, reference_type, reference_id, created_at )  
+    *FK: `user_id` $\to$ `USERS(id)` ON DELETE CASCADE*
+12. **AUDIT_LOGS** ( <u>id</u>, user_id*, action, entity_type, entity_id, details, ip_address, created_at )  
+    *FK: `user_id` $\to$ `USERS(id)` ON DELETE SET NULL*
 
-$$\text{CLUBS}(\underline{\text{id}}, \text{club\_name}^{\text{UK}}, \text{club\_code}^{\text{UK}}, \text{description}, \text{category}, \text{lead\_coordinator\_id}^*, \text{logo\_url}, \text{established\_year}, \text{status}, \text{created\_at}, \text{updated\_at})$$
+---
 
-$$\text{CLUB\_COORDINATORS}(\underline{\text{id}}, \text{club\_id}^*, \text{user\_id}^*, \text{designation}, \text{assigned\_at}) \quad \text{where } (\text{club\_id}, \text{user\_id})^{\text{UK}}$$
+### 7.2 Relational Schema Specification Table
 
-$$\text{VENUES}(\underline{\text{id}}, \text{venue\_name}^{\text{UK}}, \text{building}, \text{floor\_level}, \text{capacity}, \text{facilities}, \text{is\_available}, \text{created\_at}, \text{updated\_at})$$
-
-$$\text{EVENT\_CATEGORIES}(\underline{\text{id}}, \text{category\_name}^{\text{UK}}, \text{description}, \text{icon}, \text{created\_at})$$
-
-$$\text{EVENTS}(\underline{\text{id}}, \text{title}, \text{description}, \text{club\_id}^*, \text{category\_id}^*, \text{venue\_id}^*, \text{event\_date}, \text{start\_time}, \text{end\_time}, \text{registration\_deadline}, \text{max\_capacity}, \text{registration\_fee}, \text{banner\_url}, \text{approval\_status}, \text{rejection\_reason}, \text{status}, \text{created\_by}^*, \text{created\_at}, \text{updated\_at})$$
-
-$$\text{REGISTRATIONS}(\underline{\text{id}}, \text{event\_id}^*, \text{student\_id}^*, \text{registration\_token}^{\text{UK}}, \text{qr\_code\_url}, \text{status}, \text{registered\_at}, \text{cancelled\_at}) \quad \text{where } (\text{event\_id}, \text{student\_id})^{\text{UK}}$$
-
-$$\text{ATTENDANCE}(\underline{\text{id}}, \text{registration\_id}^{*\text{UK}}, \text{event\_id}^*, \text{student\_id}^*, \text{status}, \text{verification\_method}, \text{marked\_at}, \text{marked\_by}^*, \text{remarks}, \text{created\_at})$$
-
-$$\text{CERTIFICATES}(\underline{\text{id}}, \text{registration\_id}^{*\text{UK}}, \text{event\_id}^*, \text{student\_id}^*, \text{certificate\_number}^{\text{UK}}, \text{verification\_hash}^{\text{UK}}, \text{issue\_date}, \text{pdf\_file\_path}, \text{download\_count}, \text{created\_at})$$
-
-$$\text{NOTIFICATIONS}(\underline{\text{id}}, \text{user\_id}^*, \text{title}, \text{message}, \text{type}, \text{is\_read}, \text{reference\_type}, \text{reference\_id}, \text{created\_at})$$
-
-$$\text{AUDIT\_LOGS}(\underline{\text{id}}, \text{user\_id}^*, \text{action}, \text{entity\_type}, \text{entity\_id}, \text{details}, \text{ip\_address}, \text{created\_at})$$
+| # | Relation Name | Primary Key ($\underline{\text{PK}}$) | Foreign Keys ($\text{FK}^*$) | Unique Candidate Keys ($\text{UK}$) | Non-Key Stored Attributes |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| **1** | `USERS` | `id` | *None* | `email` | `password_hash`, `role`, `full_name`, `avatar_url`, `is_active`, `created_at`, `updated_at` |
+| **2** | `STUDENTS` | `id` | `user_id` $\to$ `USERS(id)` | `user_id`, `usn` | `department`, `semester`, `section`, `phone`, `created_at`, `updated_at` |
+| **3** | `CLUBS` | `id` | `lead_coordinator_id` $\to$ `USERS(id)` | `club_name`, `club_code` | `description`, `category`, `logo_url`, `established_year`, `status`, `created_at`, `updated_at` |
+| **4** | `CLUB_COORDINATORS` | `id` | `club_id` $\to$ `CLUBS(id)`, `user_id` $\to$ `USERS(id)` | `(club_id, user_id)` | `designation`, `assigned_at` |
+| **5** | `VENUES` | `id` | *None* | `venue_name` | `building`, `floor_level`, `capacity`, `facilities`, `is_available`, `created_at`, `updated_at` |
+| **6** | `EVENT_CATEGORIES` | `id` | *None* | `category_name` | `description`, `icon`, `created_at` |
+| **7** | `EVENTS` | `id` | `club_id`, `category_id`, `venue_id`, `created_by` | *None* | `title`, `description`, `event_date`, `start_time`, `end_time`, `registration_deadline`, `max_capacity`, `registration_fee`, `banner_url`, `approval_status`, `rejection_reason`, `status`, `created_at`, `updated_at` |
+| **8** | `REGISTRATIONS` | `id` | `event_id` $\to$ `EVENTS(id)`, `student_id` $\to$ `STUDENTS(id)` | `registration_token`, `(event_id, student_id)` | `qr_code_url`, `status`, `registered_at`, `cancelled_at` |
+| **9** | `ATTENDANCE` | `id` | `registration_id`, `event_id`, `student_id`, `marked_by` | `registration_id` | `status`, `verification_method`, `marked_at`, `remarks`, `created_at` |
+| **10** | `CERTIFICATES` | `id` | `registration_id`, `event_id`, `student_id` | `registration_id`, `certificate_number`, `verification_hash` | `issue_date`, `pdf_file_path`, `download_count`, `created_at` |
+| **11** | `NOTIFICATIONS` | `id` | `user_id` $\to$ `USERS(id)` | *None* | `title`, `message`, `type`, `is_read`, `reference_type`, `reference_id`, `created_at` |
+| **12** | `AUDIT_LOGS` | `id` | `user_id` $\to$ `USERS(id)` | *None* | `action`, `entity_type`, `entity_id`, `details`, `ip_address`, `created_at` |
 
 ---
 

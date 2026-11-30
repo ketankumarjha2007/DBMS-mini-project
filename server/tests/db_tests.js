@@ -60,27 +60,65 @@ async function runTests() {
 
     // Test 5: Stored Procedure - Duplicate Registration Rollback
     console.log('\n[Group 4: Stored Procedures & Transactions]');
-    // Event 1, Student 1 is already registered in seed data
+    // Clean up any lingering test fixtures
+    await pool.query('DELETE FROM registrations WHERE id IN (998, 999)');
+    await pool.query('DELETE FROM events WHERE id IN (998, 999)');
+
+    // Ensure student 1 is registered for event 1
+    await pool.query(
+      `CALL sp_register_student_for_event(1, 1, 'REG-TEST-TOKEN-001', 'qr_dummy', @p_reg_id, @p_code, @p_msg)`
+    );
+    // Attempting registration again MUST rollback and return ERR_DUPLICATE_REGISTRATION
     const [dupRegResult] = await pool.query(
-      `CALL sp_register_student_for_event(1, 1, 'TEST-TOKEN-DUP', 'qr_dup', @p_reg_id, @p_code, @p_msg);
+      `CALL sp_register_student_for_event(1, 1, 'REG-TEST-TOKEN-001', 'qr_dup', @p_reg_id, @p_code, @p_msg);
        SELECT @p_code AS code, @p_msg AS msg;`
     );
     const dupRegOut = dupRegResult[1][0];
     assert(dupRegOut.code === 'ERR_DUPLICATE_REGISTRATION', 'Stored Procedure sp_register_student_for_event rollbacks duplicate registration', dupRegOut.msg);
 
     // Test 6: Stored Procedure - QR Check-in Duplicate Prevention
-    // Event 1, Registration 1 is already PRESENT in seed data
+    // Set up test event happening today with an existing PRESENT registration
+    await pool.query(
+      `INSERT INTO events (id, title, description, club_id, category_id, venue_id, event_date, start_time, end_time, registration_deadline, max_capacity, approval_status, status, created_by)
+       VALUES (999, 'Active Test Check-in Event', 'Automated Testing', 1, 1, 2, CURDATE(), '08:00:00', '20:00:00', DATE_ADD(NOW(), INTERVAL 1 HOUR), 100, 'approved', 'published', 1)
+       ON DUPLICATE KEY UPDATE event_date = CURDATE(), approval_status = 'approved', status = 'published'`
+    );
+    await pool.query(
+      `INSERT INTO registrations (id, event_id, student_id, registration_token, status)
+       VALUES (999, 999, 1, 'REG-TOK-E1-S1-0001', 'confirmed')
+       ON DUPLICATE KEY UPDATE registration_token = 'REG-TOK-E1-S1-0001', status = 'confirmed'`
+    );
+    await pool.query(
+      `INSERT INTO attendance (registration_id, event_id, student_id, status, verification_method, marked_at, marked_by)
+       VALUES (999, 999, 1, 'PRESENT', 'QR_SCAN', NOW(), 1)
+       ON DUPLICATE KEY UPDATE status = 'PRESENT'`
+    );
     const [dupAttResult] = await pool.query(
-      `CALL sp_mark_event_attendance(1, 'REG-TOK-E1-S1-0001', 2, 'QR_SCAN', @p_code, @p_name, @p_usn, @p_msg);
+      `CALL sp_mark_event_attendance(999, 'REG-TOK-E1-S1-0001', 2, 'QR_SCAN', @p_code, @p_name, @p_usn, @p_msg);
        SELECT @p_code AS code, @p_msg AS msg;`
     );
     const dupAttOut = dupAttResult[1][0];
     assert(dupAttOut.code === 'ERR_ALREADY_CHECKED_IN', 'Stored Procedure sp_mark_event_attendance prevents duplicate check-ins', dupAttOut.msg);
 
     // Test 7: Stored Procedure - Certificate Ineligible without PRESENT
-    // Event 2, Registration 18 was ABSENT in seed data
+    // Set up test event and registration with ABSENT attendance status
+    await pool.query(
+      `INSERT INTO events (id, title, description, club_id, category_id, venue_id, event_date, start_time, end_time, registration_deadline, max_capacity, approval_status, status, created_by)
+       VALUES (998, 'Ineligible Cert Event', 'Automated Testing', 1, 1, 3, CURDATE(), '08:00:00', '20:00:00', DATE_ADD(NOW(), INTERVAL 1 HOUR), 100, 'approved', 'published', 1)
+       ON DUPLICATE KEY UPDATE approval_status = 'approved', status = 'published'`
+    );
+    await pool.query(
+      `INSERT INTO registrations (id, event_id, student_id, registration_token, status)
+       VALUES (998, 998, 1, 'REG-TOK-INELIGIBLE-001', 'confirmed')
+       ON DUPLICATE KEY UPDATE registration_token = 'REG-TOK-INELIGIBLE-001', status = 'confirmed'`
+    );
+    await pool.query(
+      `INSERT INTO attendance (registration_id, event_id, student_id, status, verification_method)
+       VALUES (998, 998, 1, 'ABSENT', 'MANUAL')
+       ON DUPLICATE KEY UPDATE status = 'ABSENT'`
+    );
     const [ineligibleCertResult] = await pool.query(
-      `CALL sp_generate_certificate_record(18, 'CERT-INELIGIBLE', 'dummy.pdf', 'dummyhash', @p_cert_id, @p_code, @p_msg);
+      `CALL sp_generate_certificate_record(998, 'CERT-INELIGIBLE', 'dummy.pdf', 'dummyhash', @p_cert_id, @p_code, @p_msg);
        SELECT @p_code AS code, @p_msg AS msg;`
     );
     const ineligOut = ineligibleCertResult[1][0];
@@ -90,19 +128,25 @@ async function runTests() {
     console.log('\n[Group 5: Triggers]');
     let venueOverlapCaught = false;
     try {
-      // Try to create an approved event at Venue 1 on the same date/time as Event 4 (2026 upcoming)
-      const [ev4] = await pool.query('SELECT event_date, start_time, end_time, venue_id FROM events WHERE id = 4');
-      if (ev4.length > 0) {
+      // Find an approved event and attempt to insert an overlapping event at the same venue and time slot
+      const [approvedEv] = await pool.query(
+        'SELECT event_date, start_time, end_time, venue_id FROM events WHERE approval_status = "approved" AND status != "cancelled" LIMIT 1'
+      );
+      if (approvedEv.length > 0) {
         await pool.query(
           `INSERT INTO events (title, description, club_id, category_id, venue_id, event_date, start_time, end_time, registration_deadline, max_capacity, approval_status, status, created_by)
-           VALUES ('Conflicting Test Event', 'Description', 1, 1, ?, ?, ?, ?, NOW(), 100, 'approved', 'published', 2)`,
-          [ev4[0].venue_id, ev4[0].event_date, ev4[0].start_time, ev4[0].end_time]
+           VALUES ('Conflicting Test Event', 'Description', 1, 1, ?, ?, ?, ?, NOW(), 100, 'approved', 'published', 1)`,
+          [approvedEv[0].venue_id, approvedEv[0].event_date, approvedEv[0].start_time, approvedEv[0].end_time]
         );
       }
     } catch (e) {
       if (e.sqlState === '45000') venueOverlapCaught = true;
     }
     assert(venueOverlapCaught, 'Trigger trg_prevent_venue_overlap blocks overlapping bookings with SQLSTATE 45000');
+
+    // Clean up temporary test fixtures
+    await pool.query('DELETE FROM registrations WHERE id IN (998, 999)');
+    await pool.query('DELETE FROM events WHERE id IN (998, 999)');
 
     // Test 9: Views Operational Verification
     console.log('\n[Group 6: Database Views]');
