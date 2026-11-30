@@ -173,7 +173,51 @@ The **campusEvents** system provides an end-to-end relational solution:
 ### 4.1 Conceptual Entity Relationship Diagram
 The conceptual ER diagram models the 6 mandatory core entities (`Student`, `Club`, `Event`, `Registration`, `Venue`, `Certificate`) along with extended supporting entities (`Users`, `Club Coordinators`, `Event Categories`, `Attendance`, `Notifications`, `Audit Logs`).
 
-*(Refer to `docs/ER_DIAGRAM.md` for the complete visual Mermaid ERD diagram).*
+The system uses standard academic **Peter Chen Notation** (entities in rectangles, relationships in diamonds, total participation in double lines, primary keys underlined in ovals) alongside industry-standard **Crow's Foot Relational Notation**:
+
+```mermaid
+flowchart TD
+    classDef strongEntity fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc,rx:3,ry:3;
+    classDef weakEntity fill:#1e1b4b,stroke:#a855f7,stroke-width:2px,stroke-dasharray: 4 2,color:#f8fafc,rx:3,ry:3;
+    classDef assocEntity fill:#1e293b,stroke:#06b6d4,stroke-width:2px,color:#f8fafc,rx:3,ry:3;
+    classDef relDiamond fill:#312e81,stroke:#818cf8,stroke-width:1.5px,color:#e0e7ff;
+    classDef idRelDiamond fill:#4c0519,stroke:#fb7185,stroke-width:1.5px,color:#ffe4e6;
+
+    U["<b>USERS</b>"]:::strongEntity
+    S["<b>STUDENTS</b>"]:::strongEntity
+    C["<b>CLUBS</b>"]:::strongEntity
+    V["<b>VENUES</b>"]:::strongEntity
+    CAT["<b>CATEGORIES</b>"]:::strongEntity
+    E["<b>EVENTS</b>"]:::strongEntity
+    CC["<b>CLUB_COORDINATORS</b>"]:::assocEntity
+    R["<b>REGISTRATIONS</b>"]:::assocEntity
+    ATT["<b>ATTENDANCE</b>"]:::weakEntity
+    CRT["<b>CERTIFICATES</b>"]:::weakEntity
+
+    r_ext{{"<b>EXTENDS</b><br/><i>1:1</i>"}}:::relDiamond
+    r_lead{{"<b>LEADS</b><br/><i>0..1:N</i>"}}:::relDiamond
+    r_cc{{"<b>COORDINATES</b><br/><i>M:N</i>"}}:::relDiamond
+    r_host{{"<b>HOSTS</b><br/><i>1:N</i>"}}:::relDiamond
+    r_ven{{"<b>BOOKED_AT</b><br/><i>N:1</i>"}}:::relDiamond
+    r_cat{{"<b>TAGGED_AS</b><br/><i>N:1</i>"}}:::relDiamond
+    r_reg{{"<b>REGISTERS</b><br/><i>M:N</i>"}}:::relDiamond
+    r_att{{"<b>VERIFIES</b><br/><i>1:1</i>"}}:::idRelDiamond
+    r_crt{{"<b>AWARDS</b><br/><i>1:0..1</i>"}}:::idRelDiamond
+
+    U ---|"1 (1,1)"| r_ext ===|"1 (1,1) [Total]"| S
+    U ---|"0..1"| r_lead ---|"N"| C
+    U --- r_cc --- C
+    C ---|"1"| r_host ===|"N [Total]"| E
+    V ---|"1"| r_ven ===|"N [Total]"| E
+    CAT ---|"1"| r_cat ===|"N [Total]"| E
+    S --- r_reg --- E
+    R ---|"1 (1,1)"| r_att ===|"1 (1,1) [Total]"| ATT
+    R ---|"1 (1,1)"| r_crt ===|"0..1 (0,1)"| CRT
+```
+
+> **Full Detailed ER Diagram Specification:**  
+> For the exhaustive 3-module detailed Chen diagrams (with all 80+ attribute ovals, key markers, and $(min, max)$ structural constraints), complete 12-table physical Crow's foot ERD, cascading action matrix, and viva defense guide, refer to the dedicated specification document:  
+> 🔗 [**Comprehensive ER Diagram Documentation (docs/ER_DIAGRAM.md)**](ER_DIAGRAM.md).
 
 ### 4.2 Normalization Proof: 1NF to 3NF & BCNF
 

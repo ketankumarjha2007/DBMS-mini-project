@@ -12,13 +12,13 @@ INSERT IGNORE INTO event_categories (id, category_name, description, icon) VALUE
 (6, 'Workshops & Seminars', 'Faculty masterclasses, guest industrial lectures and hands-on skill labs', 'BookOpen');
 
 -- 2. SEED CAMPUS VENUES
-INSERT IGNORE INTO venues (id, venue_name, building, capacity, has_projector, has_sound_system, is_available) VALUES
-(1, 'Main Auditorium', 'Main Administrative Block', 500, TRUE, TRUE, TRUE),
-(2, 'Seminar Hall 1', 'Academic Block 4 (CSE Department)', 150, TRUE, TRUE, TRUE),
-(3, 'Open Air Amphitheater', 'Central Campus Courtyard', 350, FALSE, TRUE, TRUE),
-(4, 'Turing Computing Lab', 'Academic Block 4, 2nd Floor', 80, TRUE, TRUE, TRUE),
-(5, 'Kalam Seminar Hall', 'Mechanical Science Block', 120, TRUE, TRUE, TRUE),
-(6, 'Campus Sports Ground', 'Sports Complex', 1000, FALSE, TRUE, TRUE);
+INSERT IGNORE INTO venues (id, venue_name, building, floor_level, capacity, facilities, is_available) VALUES
+(1, 'Main Auditorium', 'Main Administrative Block', 'Ground Floor', 500, 'Projector, Sound System, Central AC, Stage Lighting', TRUE),
+(2, 'Seminar Hall 1', 'Academic Block 4 (CSE Department)', '1st Floor', 150, 'Smart Projector, Podium Mic, Wi-Fi', TRUE),
+(3, 'Open Air Amphitheater', 'Central Campus Courtyard', 'Ground Floor', 350, 'Sound System, Stage, Outdoor Floodlights', TRUE),
+(4, 'Turing Computing Lab', 'Academic Block 4, 2nd Floor', '2nd Floor', 80, '80 Desktop Workstations, LAN, Projector, High-speed Internet', TRUE),
+(5, 'Kalam Seminar Hall', 'Mechanical Science Block', 'Ground Floor', 120, 'Projector, Audio System, Air Conditioning', TRUE),
+(6, 'Campus Sports Ground', 'Sports Complex', 'Ground Floor', 1000, 'Floodlights, Spectator Pavilion, First Aid Station', TRUE);
 -- Admin Account
 INSERT INTO users (id, email, password_hash, role, full_name, is_active)
 VALUES (1, 'ketankumarjha70@gmail.com', '$2a$10$wW.K29y0dIffF6/Vj2i66.x.b8hXqH3g4pZ/l1q1mJdI8d9vQxQ6K', 'admin', 'Ketan Kumar Jha', TRUE)
