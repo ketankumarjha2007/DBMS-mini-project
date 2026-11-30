@@ -25,52 +25,15 @@ The relational model implements:
 
 ## 2. Conceptual Entity Relationship (ER) Diagram
 
-The conceptual model is drawn in **Chen notation**: entities, their attributes, and the relationships between them, with cardinality ratios and participation constraints.
+The conceptual model models entities, their attributes, and semantic associations.
 
-![campusEvents ER Diagram (Chen Notation)](campusEvents_ER_Diagram.svg)
+**Chen notation ER diagram (12 entities, attributes, relationship diamonds and participation cardinalities):**
 
-*(Vector version: `campusEvents_ER_Diagram.svg`)*
+- [Open the complete 3-page Chen ER diagram (PDF)](campusEvents_ER_Diagram_Chen.pdf)
+- [Open the high-resolution first-page preview (PNG)](campusEvents_ER_Diagram_Preview.png)
+- Editable vector diagrams: `01_identity_governance.svg`, `02_event_setup.svg`, and `03_registration_lifecycle.svg`.
 
-### 2.1 Symbols Used
-
-| Symbol | Meaning |
-| :--- | :--- |
-| Rectangle | Strong entity |
-| Double rectangle | Weak entity (`ATTENDANCE` – cannot exist without its `REGISTRATION`) |
-| Diamond | Relationship |
-| Double diamond | Identifying relationship of the weak entity (`tracked in`) |
-| Ellipse | Simple attribute |
-| Underlined ellipse | Key attribute (primary key `id`) |
-| Ellipse with dashed underline | Partial key (discriminator) of a weak entity |
-| Dashed ellipse | Derived attribute (`available_seats` = `max_capacity` − confirmed registrations) |
-| Ellipse with child ellipses | Composite attribute (`academic_info`, `event_time`, `facilities`) |
-| Double line | Total participation (every instance must take part) |
-| Single line | Partial participation |
-| `1`, `N` | Cardinality ratio at each end of a relationship |
-
-### 2.2 Relationships Shown in the Diagram
-
-| Relationship | Entity 1 | Entity 2 | Ratio | Participation |
-| :--- | :--- | :--- | :---: | :--- |
-| has profile | `USERS` | `STUDENTS` | 1 : 1 | `STUDENTS` total |
-| receives | `USERS` | `NOTIFICATIONS` | 1 : N | `NOTIFICATIONS` total |
-| triggers | `USERS` | `AUDIT_LOGS` | 1 : N | partial |
-| appointed as | `USERS` | `CLUB_COORDINATORS` | 1 : N | `CLUB_COORDINATORS` total |
-| managed by | `CLUBS` | `CLUB_COORDINATORS` | 1 : N | `CLUB_COORDINATORS` total |
-| leads | `USERS` | `CLUBS` | 1 : N | partial |
-| creates | `USERS` | `EVENTS` | 1 : N | `EVENTS` total |
-| marks | `USERS` | `ATTENDANCE` | 1 : N | partial |
-| organizes | `CLUBS` | `EVENTS` | 1 : N | `EVENTS` total |
-| classifies | `EVENT_CATEGORIES` | `EVENTS` | 1 : N | `EVENTS` total |
-| hosts | `VENUES` | `EVENTS` | 1 : N | `EVENTS` total |
-| submits | `STUDENTS` | `REGISTRATIONS` | 1 : N | `REGISTRATIONS` total |
-| accepts | `EVENTS` | `REGISTRATIONS` | 1 : N | `REGISTRATIONS` total |
-| tracked in (identifying) | `REGISTRATIONS` | `ATTENDANCE` | 1 : 1 | `ATTENDANCE` total |
-| awarded | `REGISTRATIONS` | `CERTIFICATES` | 1 : 1 | partial (only `PRESENT` students) |
-| earns | `STUDENTS` | `CERTIFICATES` | 1 : N | partial |
-| issues for | `EVENTS` | `CERTIFICATES` | 1 : N | partial |
-
-> Foreign-key columns (e.g. `user_id`, `club_id`, `event_id`) are not drawn as attributes in the ER diagram because the relationship diamonds already represent them. They appear in the relational schema in Section 3.
+**Shape legend:** rectangles = entities; ovals = attributes; diamonds = relationships; orange ovals = primary keys (PK); pink ovals = foreign keys (FK); endpoint labels = minimum/maximum cardinality (for example, `0..N`). Unique keys are marked `(UK)` in their attribute ovals. The full model is split into three connected subject-area views so attributes and relationship labels remain legible at report size.
 
 ---
 
