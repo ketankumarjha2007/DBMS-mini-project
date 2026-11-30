@@ -25,158 +25,52 @@ The relational model implements:
 
 ## 2. Conceptual Entity Relationship (ER) Diagram
 
-The conceptual model models entities, their attributes, and semantic associations.
+The conceptual model is drawn in **Chen notation**: entities, their attributes, and the relationships between them, with cardinality ratios and participation constraints.
 
-```mermaid
-erDiagram
-    USERS ||--o| STUDENTS : "extends (1:1)"
-    USERS ||--o{ CLUB_COORDINATORS : "appointed as"
-    USERS ||--o{ NOTIFICATIONS : "receives"
-    USERS ||--o{ AUDIT_LOGS : "triggers action"
-    
-    CLUBS ||--o{ CLUB_COORDINATORS : "managed by"
-    CLUBS ||--o{ EVENTS : "organizes"
-    
-    EVENT_CATEGORIES ||--o{ EVENTS : "classifies"
-    VENUES ||--o{ EVENTS : "hosts"
-    
-    STUDENTS ||--o{ REGISTRATIONS : "submits"
-    EVENTS ||--o{ REGISTRATIONS : "accepts"
-    
-    REGISTRATIONS ||--|| ATTENDANCE : "tracked in (1:1)"
-    REGISTRATIONS ||--o| CERTIFICATES : "awarded (1:0..1)"
-    
-    EVENTS ||--o{ CERTIFICATES : "issues for"
-    STUDENTS ||--o{ CERTIFICATES : "receives"
+![campusEvents ER Diagram (Chen Notation)](campusEvents_ER_Diagram.png)
 
-    USERS {
-        int id PK
-        string email UK
-        string password_hash
-        string full_name
-        string role "admin | coordinator | student"
-        string avatar_url
-        boolean is_active
-        timestamp created_at
-    }
+*(Vector version: `campusEvents_ER_Diagram.svg`)*
 
-    STUDENTS {
-        int id PK
-        int user_id FK,UK
-        string usn UK "1BY23CS001"
-        string department
-        int semester "CHECK 1..8"
-        string section
-        string phone_number
-    }
+### 2.1 Symbols Used
 
-    CLUBS {
-        int id PK
-        string club_name UK
-        string club_code UK
-        string description
-        string logo_url
-        int lead_coordinator_id FK
-        boolean is_active
-    }
+| Symbol | Meaning |
+| :--- | :--- |
+| Rectangle | Strong entity |
+| Double rectangle | Weak entity (`ATTENDANCE` – cannot exist without its `REGISTRATION`) |
+| Diamond | Relationship |
+| Double diamond | Identifying relationship of the weak entity (`tracked in`) |
+| Ellipse | Simple attribute |
+| Underlined ellipse | Key attribute (primary key `id`) |
+| Ellipse with dashed underline | Partial key (discriminator) of a weak entity |
+| Dashed ellipse | Derived attribute (`available_seats` = `max_capacity` − confirmed registrations) |
+| Ellipse with child ellipses | Composite attribute (`academic_info`, `event_time`, `facilities`) |
+| Double line | Total participation (every instance must take part) |
+| Single line | Partial participation |
+| `1`, `N` | Cardinality ratio at each end of a relationship |
 
-    CLUB_COORDINATORS {
-        int id PK
-        int club_id FK
-        int user_id FK
-        string role_title
-        date appointed_at
-    }
+### 2.2 Relationships Shown in the Diagram
 
-    VENUES {
-        int id PK
-        string venue_name UK
-        string building
-        int capacity "CHECK > 0"
-        boolean has_projector
-        boolean has_sound_system
-        boolean is_available
-    }
+| Relationship | Entity 1 | Entity 2 | Ratio | Participation |
+| :--- | :--- | :--- | :---: | :--- |
+| has profile | `USERS` | `STUDENTS` | 1 : 1 | `STUDENTS` total |
+| receives | `USERS` | `NOTIFICATIONS` | 1 : N | `NOTIFICATIONS` total |
+| triggers | `USERS` | `AUDIT_LOGS` | 1 : N | partial |
+| appointed as | `USERS` | `CLUB_COORDINATORS` | 1 : N | `CLUB_COORDINATORS` total |
+| managed by | `CLUBS` | `CLUB_COORDINATORS` | 1 : N | `CLUB_COORDINATORS` total |
+| leads | `USERS` | `CLUBS` | 1 : N | partial |
+| creates | `USERS` | `EVENTS` | 1 : N | `EVENTS` total |
+| marks | `USERS` | `ATTENDANCE` | 1 : N | partial |
+| organizes | `CLUBS` | `EVENTS` | 1 : N | `EVENTS` total |
+| classifies | `EVENT_CATEGORIES` | `EVENTS` | 1 : N | `EVENTS` total |
+| hosts | `VENUES` | `EVENTS` | 1 : N | `EVENTS` total |
+| submits | `STUDENTS` | `REGISTRATIONS` | 1 : N | `REGISTRATIONS` total |
+| accepts | `EVENTS` | `REGISTRATIONS` | 1 : N | `REGISTRATIONS` total |
+| tracked in (identifying) | `REGISTRATIONS` | `ATTENDANCE` | 1 : 1 | `ATTENDANCE` total |
+| awarded | `REGISTRATIONS` | `CERTIFICATES` | 1 : 1 | partial (only `PRESENT` students) |
+| earns | `STUDENTS` | `CERTIFICATES` | 1 : N | partial |
+| issues for | `EVENTS` | `CERTIFICATES` | 1 : N | partial |
 
-    EVENT_CATEGORIES {
-        int id PK
-        string category_name UK
-        string description
-        string icon
-    }
-
-    EVENTS {
-        int id PK
-        int club_id FK
-        int category_id FK
-        int venue_id FK
-        string title
-        text description
-        date event_date
-        time start_time
-        time end_time
-        datetime registration_deadline
-        int max_capacity
-        decimal registration_fee
-        string approval_status "pending | approved | rejected"
-        string status "draft | registration_open | completed"
-        int created_by FK
-    }
-
-    REGISTRATIONS {
-        int id PK
-        int event_id FK
-        int student_id FK
-        string registration_token UK
-        text qr_code_url
-        string status "confirmed | cancelled | waitlisted"
-        timestamp registered_at
-    }
-
-    ATTENDANCE {
-        int id PK
-        int registration_id FK,UK
-        int event_id FK
-        int student_id FK
-        string status "PRESENT | ABSENT | NOT_MARKED"
-        timestamp marked_at
-        int marked_by FK
-        string verification_method "QR_SCAN | MANUAL_OVERRIDE"
-    }
-
-    CERTIFICATES {
-        int id PK
-        int registration_id FK,UK
-        int event_id FK
-        int student_id FK
-        string certificate_number UK
-        string verification_hash UK
-        date issue_date
-        string pdf_file_path
-        int download_count
-    }
-
-    NOTIFICATIONS {
-        int id PK
-        int user_id FK
-        string title
-        text message
-        string type
-        boolean is_read
-        timestamp created_at
-    }
-
-    AUDIT_LOGS {
-        int id PK
-        int user_id FK
-        string action
-        string entity_type
-        int entity_id
-        text details
-        string ip_address
-        timestamp created_at
-    }
-```
+> Foreign-key columns (e.g. `user_id`, `club_id`, `event_id`) are not drawn as attributes in the ER diagram because the relationship diamonds already represent them. They appear in the relational schema in Section 3.
 
 ---
 
