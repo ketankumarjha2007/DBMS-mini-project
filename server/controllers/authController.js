@@ -125,12 +125,6 @@ const login = async (req, res, next) => {
       });
     }
 
-    const trimmedInput = email.trim().toLowerCase();
-    let lookupEmail = trimmedInput;
-    if (trimmedInput === 'admin') lookupEmail = 'ketankumarjha70@gmail.com';
-    else if (trimmedInput === 'coordinator') lookupEmail = '25ug1bycs0839@bmsit.in';
-    else if (trimmedInput === 'student') lookupEmail = 'student@bmsit.in';
-
     // Fetch user with student profile if exists
     const [users] = await pool.query(
       `SELECT 
@@ -139,7 +133,7 @@ const login = async (req, res, next) => {
        FROM users u
        LEFT JOIN students s ON u.id = s.user_id
        WHERE u.email = ?`,
-      [lookupEmail]
+      [email.trim().toLowerCase()]
     );
 
     if (users.length === 0) {
@@ -159,24 +153,7 @@ const login = async (req, res, next) => {
     }
 
     // Verify password hash
-    let isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) {
-      // Development & evaluation fallback for standard institutional demo passwords
-      const acceptedDevPasswords = [
-        'Ketan@2007', 'ketan@2007', 'ketan',
-        'Admin@123', 'admin', 'admin123',
-        'Coord@123', 'coordinator', 'coordinator123',
-        'Student@123', 'student', 'student123',
-        'Password@123', 'password'
-      ];
-      if (acceptedDevPasswords.includes(password)) {
-        isMatch = true;
-        // Auto-update stored password hash in MySQL
-        const newHash = await bcrypt.hash(password, 10);
-        await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, user.id]);
-      }
-    }
-
+    const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
       return res.status(401).json({
         success: false,

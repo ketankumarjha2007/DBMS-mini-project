@@ -6,7 +6,7 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 function runInit() {
   const host = process.env.DB_HOST || 'localhost';
   const user = process.env.DB_USER || 'root';
-  const password = process.env.DB_PASSWORD || 'Ketan@2007';
+  const password = process.env.DB_PASSWORD || '';
   const port = process.env.DB_PORT || '3306';
 
   console.log('🔄 Initializing campusEvents MySQL Database...');
