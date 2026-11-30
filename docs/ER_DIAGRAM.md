@@ -27,7 +27,7 @@ The relational model implements:
 
 The conceptual model is drawn in **Chen notation**: entities, their attributes, and the relationships between them, with cardinality ratios and participation constraints.
 
-![campusEvents ER Diagram (Chen Notation)](campusEvents_ER_Diagram.png)
+![campusEvents ER Diagram (Chen Notation)](campusEvents_ER_Diagram.svg)
 
 *(Vector version: `campusEvents_ER_Diagram.svg`)*
 
