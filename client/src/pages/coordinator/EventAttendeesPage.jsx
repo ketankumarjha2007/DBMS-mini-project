@@ -1,11 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { 
-  Users, CheckCircle, XCircle, Award, Search, ArrowLeft, 
-  QrCode, Clock, ShieldCheck, Download, AlertCircle, CheckCircle2 
-} from 'lucide-react';
+import { Users, Search, ArrowLeft, QrCode, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import api from '../../api/axios';
 import { formatFullDate } from '../../utils/dateUtils';
+
+const TICK_COUNT = 40;
+const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+
+const humanize = (v = '') => {
+  const t = String(v).replace(/_/g, ' ').toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+const statusStyle = (status) => {
+  if (status === 'PRESENT') return { dot: 'bg-emerald-400', text: 'text-emerald-300' };
+  if (status === 'ABSENT') return { dot: 'bg-rose-400', text: 'text-rose-300' };
+  return { dot: 'bg-zinc-500', text: 'text-zinc-400' };
+};
 
 const EventAttendeesPage = () => {
   const { eventId } = useParams();
@@ -19,10 +31,11 @@ const EventAttendeesPage = () => {
 
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [evRes, attRes] = await Promise.all([
         api.get(`/events/${eventId}`),
@@ -50,7 +63,7 @@ const EventAttendeesPage = () => {
       });
       if (res.data.success) {
         setFeedback({ text: res.data.message, type: 'success' });
-        fetchData();
+        fetchData(true);
       }
     } catch (err) {
       setFeedback({ text: err.response?.data?.message || 'Failed to update attendance.', type: 'error' });
@@ -66,7 +79,7 @@ const EventAttendeesPage = () => {
       const res = await api.post(`/certificates/generate/${registrationId}`);
       if (res.data.success) {
         setFeedback({ text: `Certificate generated: ${res.data.certificate.certificateNumber}`, type: 'success' });
-        fetchData();
+        fetchData(true);
       }
     } catch (err) {
       setFeedback({ text: err.response?.data?.message || 'Certificate generation failed.', type: 'error' });
@@ -75,187 +88,247 @@ const EventAttendeesPage = () => {
     }
   };
 
-  const filtered = roster.filter(a => 
-    a.student_name.toLowerCase().includes(search.toLowerCase()) ||
-    a.usn.toLowerCase().includes(search.toLowerCase())
+  const q = search.trim().toLowerCase();
+  const filtered = roster.filter(
+    (a) =>
+      (a.student_name || '').toLowerCase().includes(q) ||
+      (a.usn || '').toLowerCase().includes(q)
   );
+
+  const registered = summary?.total_registered || 0;
+  const present = summary?.total_present || 0;
+  const absent = summary?.total_absent || 0;
+  const rate = registered > 0 ? Math.round((present / registered) * 100) : 0;
+  let filledTicks = registered > 0 ? Math.round((present / registered) * TICK_COUNT) : 0;
+  if (present > 0 && filledTicks === 0) filledTicks = 1;
+
+  const actionBtn =
+    `rounded-lg px-3 py-1.5 text-[13px] font-semibold transition disabled:cursor-wait disabled:opacity-50 ${FOCUS}`;
 
   return (
     <div className="space-y-6">
-      
-      {/* Top Breadcrumb */}
-      <Link to="/coordinator" className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white transition">
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Coordinator Hub</span>
+      <Link
+        to="/coordinator"
+        className={`inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-400 transition hover:text-white ${FOCUS}`}
+      >
+        <ArrowLeft className="h-4 w-4" />
+        <span>Coordinator hub</span>
       </Link>
 
-      {/* Header Info */}
-      <div className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 bg-zinc-800 px-2.5 py-0.5 rounded-full border border-zinc-700">
-            Attendee Management Roster
-          </span>
-          <h1 className="text-xl sm:text-2xl font-bold text-white mt-2">{event?.title || 'Event Roster'}</h1>
-          <p className="text-xs text-zinc-400 mt-1">
-            {event?.venue_name} • {event?.event_date ? formatFullDate(event.event_date) : ''}
-          </p>
+      {/* Header + attendance meter */}
+      <section className="rounded-3xl bg-[#3338e6] px-6 pb-7 pt-7 text-white shadow-[0_40px_80px_-45px_rgba(51,56,230,0.7)] sm:px-9 sm:pt-9">
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+          <div className="min-w-0">
+            <h1 className={`${DISPLAY} break-words text-3xl font-extrabold leading-none tracking-tighter sm:text-5xl`}>
+              {event?.title || (loading ? '' : 'Event roster')}
+            </h1>
+            {event && (
+              <p className="mt-3 text-sm text-white/75">
+                {[event.venue_name, event.event_date ? formatFullDate(event.event_date) : '']
+                  .filter(Boolean)
+                  .join(' – ')}
+              </p>
+            )}
+          </div>
+
+          <Link
+            to="/coordinator/scan"
+            className={`inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-[#eceaff] px-4 py-2.5 text-sm font-bold text-[#14152e] transition hover:bg-white ${FOCUS}`}
+          >
+            <QrCode className="h-4 w-4" />
+            <span>Open scanner</span>
+          </Link>
         </div>
 
-        <Link
-          to="/coordinator/scan"
-          className="px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-sm flex items-center gap-2 self-start sm:self-auto transition"
-        >
-          <QrCode className="w-4 h-4" />
-          <span>Launch QR Scanner</span>
-        </Link>
-      </div>
+        {summary && (
+          <div className="mt-8 border-t border-white/25 pt-6">
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className={`${DISPLAY} text-5xl font-extrabold leading-none tracking-tight tabular-nums`}>
+                {present}
+              </span>
+              <span className="text-base text-white/80">
+                of {registered} registered {registered === 1 ? 'student has' : 'students have'} checked in
+              </span>
+            </p>
 
-      {/* Summary KPI Badges */}
-      {summary && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800">
-            <p className="text-[10px] uppercase font-semibold text-zinc-400">Total Registered</p>
-            <p className="text-2xl font-bold text-white mt-1">{summary.total_registered}</p>
-          </div>
-          <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800">
-            <p className="text-[10px] uppercase font-semibold text-zinc-400">Present (Verified)</p>
-            <p className="text-2xl font-bold text-emerald-400 mt-1">{summary.total_present}</p>
-          </div>
-          <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800">
-            <p className="text-[10px] uppercase font-semibold text-zinc-400">Absent</p>
-            <p className="text-2xl font-bold text-rose-400 mt-1">{summary.total_absent}</p>
-          </div>
-          <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800">
-            <p className="text-[10px] uppercase font-semibold text-zinc-400">Attendance Rate</p>
-            <p className="text-2xl font-bold text-zinc-200 mt-1">
-              {summary.total_registered > 0 ? Math.round((summary.total_present / summary.total_registered) * 100) : 0}%
+            <div
+              role="img"
+              aria-label={`${present} of ${registered} checked in`}
+              className="mt-4 grid h-7 grid-cols-[repeat(40,minmax(0,1fr))] gap-[2px]"
+            >
+              {Array.from({ length: TICK_COUNT }, (_, i) => (
+                <span
+                  key={i}
+                  className={`rounded-[1px] ${i < filledTicks ? 'bg-white' : 'bg-white/20'}`}
+                />
+              ))}
+            </div>
+
+            <p className="mt-3 text-sm text-white/75">
+              {absent} absent · {rate}% attendance
             </p>
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {/* Feedback Banner */}
+      {/* Feedback */}
       {feedback.text && (
-        <div className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
-          feedback.type === 'success' 
-            ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400' 
-            : 'bg-rose-500/10 border border-rose-500/20 text-rose-400'
-        }`}>
-          {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-          <span>{feedback.text}</span>
+        <div
+          role="status"
+          aria-live="polite"
+          className={`flex items-start gap-2.5 rounded-xl border-l-4 px-4 py-3.5 text-sm ${
+            feedback.type === 'success'
+              ? 'border-emerald-400 bg-emerald-400/10 text-emerald-300'
+              : 'border-rose-400 bg-rose-400/10 text-rose-300'
+          }`}
+        >
+          {feedback.type === 'success'
+            ? <CheckCircle2 className="mt-0.5 h-[18px] w-[18px] shrink-0" />
+            : <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0" />}
+          <span className="flex-1">{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback({ text: '', type: '' })}
+            aria-label="Dismiss message"
+            className={`rounded p-0.5 opacity-70 transition hover:opacity-100 ${FOCUS}`}
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      {/* Roster Table */}
-      <div className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 space-y-4 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <Users className="w-4 h-4 text-zinc-400" />
-            <span>Registered Student Attendee List</span>
-          </h2>
+      {/* Roster */}
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-7">
+        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex items-baseline gap-3">
+            <h2 className={`${DISPLAY} text-2xl font-bold tracking-tight text-white`}>Roster</h2>
+            {!loading && roster.length > 0 && (
+              <span className="text-sm text-zinc-400">
+                {q ? `${filtered.length} of ${roster.length}` : roster.length}{' '}
+                {roster.length === 1 ? 'student' : 'students'}
+              </span>
+            )}
+          </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by student name or USN..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+              placeholder="Search by name or USN"
+              aria-label="Search roster by name or USN"
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-3 text-sm text-white placeholder:text-zinc-600 transition focus:border-[#6b70ff] focus:outline-none focus:ring-2 focus:ring-[#3338e6]/40"
             />
           </div>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-zinc-500 text-xs">Loading attendee roster...</div>
+          <div className="space-y-3" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-12 animate-pulse rounded-xl bg-zinc-800" />
+            ))}
+          </div>
+        ) : roster.length === 0 ? (
+          <div className="py-14 text-center">
+            <Users className="mx-auto mb-3 h-8 w-8 text-zinc-600" />
+            <p className="font-semibold text-white">No one has registered yet</p>
+            <p className="mt-1 text-sm text-zinc-400">Students show up here as soon as they book a seat.</p>
+          </div>
         ) : filtered.length === 0 ? (
-          <div className="p-12 text-center text-zinc-500 text-xs">
-            <Users className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
-            <p className="font-semibold text-zinc-300">No student attendees found</p>
-            <p className="text-[11px] text-zinc-500 mt-1">Students will appear here once they register for this event.</p>
+          <div className="py-14 text-center">
+            <p className="font-semibold text-white">No match for "{search}"</p>
+            <p className="mt-1 text-sm text-zinc-400">Check the spelling, or try a USN instead.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[46rem] text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-800 text-zinc-400 uppercase text-[10px] tracking-wider">
-                  <th className="pb-3 font-semibold">Student Name</th>
-                  <th className="pb-3 font-semibold">USN</th>
-                  <th className="pb-3 font-semibold">Department</th>
-                  <th className="pb-3 font-semibold">Status</th>
-                  <th className="pb-3 font-semibold">Method</th>
-                  <th className="pb-3 font-semibold">Certificate</th>
-                  <th className="pb-3 font-semibold text-right">Actions</th>
+                <tr className="border-b border-zinc-800 text-[13px] text-zinc-400">
+                  <th className="pb-3 pr-4 font-semibold">Student</th>
+                  <th className="pb-3 pr-4 font-semibold">Department</th>
+                  <th className="pb-3 pr-4 font-semibold">Attendance</th>
+                  <th className="pb-3 pr-4 font-semibold">Certificate</th>
+                  <th className="pb-3 text-right font-semibold">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
-                {filtered.map(a => (
-                  <tr key={a.registration_id} className="hover:bg-zinc-800/30 transition">
-                    <td className="py-3 font-medium text-white">{a.student_name}</td>
-                    <td className="py-3 font-mono text-zinc-300">{a.usn}</td>
-                    <td className="py-3 text-zinc-400">{a.department} (Sem {a.semester})</td>
-                    <td className="py-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        a.attendance_status === 'PRESENT'
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                          : a.attendance_status === 'ABSENT'
-                          ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                          : 'bg-zinc-800 text-zinc-400'
-                      }`}>
-                        {a.attendance_status}
-                      </span>
-                    </td>
-                    <td className="py-3 text-zinc-500 text-[11px] font-mono">{a.verification_method || 'PENDING'}</td>
-                    <td className="py-3">
-                      {a.certificate_number ? (
-                        <span className="text-emerald-400 font-mono text-[11px] font-semibold">
-                          {a.certificate_number}
-                        </span>
-                      ) : (
-                        <span className="text-zinc-500 text-[11px]">Unissued</span>
-                      )}
-                    </td>
-                    <td className="py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {a.attendance_status !== 'PRESENT' ? (
-                          <button
-                            onClick={() => handleMarkManual(a.registration_id, 'PRESENT')}
-                            disabled={actionLoading}
-                            className="px-2 py-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-[11px] font-semibold transition"
-                            title="Mark Present"
-                          >
-                            Mark Present
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleMarkManual(a.registration_id, 'ABSENT')}
-                            disabled={actionLoading}
-                            className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-[11px] font-medium transition"
-                            title="Mark Absent"
-                          >
-                            Mark Absent
-                          </button>
-                        )}
+              <tbody className="divide-y divide-zinc-800/70">
+                {filtered.map((a) => {
+                  const st = statusStyle(a.attendance_status);
+                  const isPresent = a.attendance_status === 'PRESENT';
 
-                        {a.attendance_status === 'PRESENT' && !a.certificate_number && (
-                          <button
-                            onClick={() => handleGenerateCertificate(a.registration_id, a.student_name)}
-                            disabled={actionLoading}
-                            className="px-2.5 py-1 rounded bg-white hover:bg-zinc-200 text-zinc-950 text-[11px] font-semibold transition"
-                            title="Issue Certificate"
-                          >
-                            Issue Cert
-                          </button>
+                  return (
+                    <tr key={a.registration_id} className="transition hover:bg-white/[0.03]">
+                      <td className="py-3.5 pr-4">
+                        <p className="font-semibold text-white">{a.student_name}</p>
+                        <p className="mt-0.5 text-[13px] tabular-nums text-zinc-400">{a.usn}</p>
+                      </td>
+                      <td className="py-3.5 pr-4 text-zinc-300">
+                        {a.department}
+                        {a.semester ? <span className="text-zinc-500">, sem {a.semester}</span> : null}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <span className={`inline-flex items-center gap-2 text-[13px] font-semibold ${st.text}`}>
+                          <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+                          {a.attendance_status ? humanize(a.attendance_status) : 'Not marked'}
+                        </span>
+                        {a.verification_method && (
+                          <p className="mt-0.5 pl-4 text-xs text-zinc-500">{humanize(a.verification_method)}</p>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        {a.certificate_number ? (
+                          <span className="text-[13px] font-semibold tabular-nums text-emerald-300">
+                            {a.certificate_number}
+                          </span>
+                        ) : (
+                          <span className="text-[13px] text-zinc-500">Not issued</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {!isPresent ? (
+                            <button
+                              type="button"
+                              onClick={() => handleMarkManual(a.registration_id, 'PRESENT')}
+                              disabled={actionLoading}
+                              className={`${actionBtn} bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20`}
+                            >
+                              Mark present
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleMarkManual(a.registration_id, 'ABSENT')}
+                              disabled={actionLoading}
+                              className={`${actionBtn} border border-zinc-700 text-zinc-300 hover:bg-zinc-800`}
+                            >
+                              Mark absent
+                            </button>
+                          )}
+
+                          {isPresent && !a.certificate_number && (
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateCertificate(a.registration_id, a.student_name)}
+                              disabled={actionLoading}
+                              className={`${actionBtn} bg-[#eceaff] font-bold text-[#14152e] hover:bg-white`}
+                            >
+                              Issue certificate
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

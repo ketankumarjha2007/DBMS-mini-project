@@ -1,248 +1,319 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { 
-  Ticket, Award, CheckCircle, Clock, Calendar, ArrowRight, 
-  QrCode, User, BookOpen, AlertCircle, Sparkles
-} from 'lucide-react';
+import { ArrowUpRight, Award, MapPin, QrCode, WifiOff } from 'lucide-react';
 import api from '../../api/axios';
-import StatCard from '../../components/common/StatCard';
 import QRPassModal from '../../components/common/QRPassModal';
 import { formatDate, formatTime } from '../../utils/dateUtils';
+
+// Student colour, the same one used for the avatar in the navbar.
+const ACCENT = '#8fe0b0';
+
+const ATTENDANCE = {
+  PRESENT: { label: 'Present', className: 'bg-emerald-500/15 text-emerald-300' },
+  ABSENT: { label: 'Absent', className: 'bg-rose-500/15 text-rose-300' },
+};
+
+const focusRing =
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950';
+const display = { fontFamily: "'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif" };
+const heading = 'text-2xl font-extrabold tracking-tight text-white';
+const textLink = `rounded text-sm font-semibold text-zinc-400 underline-offset-4 hover:text-white hover:underline ${focusRing}`;
+
+const parseDate = (value) => {
+  if (!value) return null;
+  // A bare YYYY-MM-DD would be read as UTC and can shift by a day.
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const countdown = (date) => {
+  if (!date) return null;
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((startOfDay(date) - startOfDay(new Date())) / 86400000);
+  if (days < 0) return null;
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return `In ${days} days`;
+};
+
+const when = (item) =>
+  [formatDate(item.event_date), item.start_time && formatTime(item.start_time)].filter(Boolean).join(', ');
+
+const Badge = ({ status }) => {
+  const { label, className } = ATTENDANCE[status] || { label: 'Not marked', className: 'bg-zinc-800 text-zinc-400' };
+  return <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${className}`}>{label}</span>;
+};
+
+const CertificateLink = ({ id }) =>
+  id ? (
+    <Link to="/student/certificates" className={`inline-flex items-center gap-1.5 rounded font-semibold text-[#ffb454] hover:underline ${focusRing}`}>
+      <Award className="h-4 w-4" /> View
+    </Link>
+  ) : (
+    <span className="text-zinc-600">Not issued</span>
+  );
+
+const PassButton = ({ registration, onOpen }) => (
+  <button
+    type="button"
+    onClick={() => onOpen(registration)}
+    aria-label={`Show pass for ${registration.event_title}`}
+    className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border border-zinc-700 text-zinc-200 hover:border-white hover:bg-white hover:text-zinc-950 ${focusRing}`}
+  >
+    <QrCode className="h-4 w-4" />
+  </button>
+);
+
+// The next event, shown as the ticket you would hand over at the door.
+const NextPass = ({ event, onOpen }) => {
+  const date = parseDate(event.event_date);
+  const soon = countdown(date);
+
+  return (
+    <div className="flex flex-col overflow-hidden rounded-3xl text-zinc-950 md:flex-row" style={{ backgroundColor: ACCENT }}>
+      <div className="min-w-0 flex-1 p-7 sm:p-8">
+        <p className="text-sm font-bold">{[soon, event.club_name].filter(Boolean).join(' with ')}</p>
+        <h3 className="mt-4 break-words text-3xl font-extrabold leading-none tracking-tight sm:text-4xl" style={display}>
+          {event.title}
+        </h3>
+        <div className="mt-5 space-y-1 text-sm font-semibold">
+          <p>{when(event)}</p>
+          {event.venue_name && (
+            <p className="flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 shrink-0" /> {event.venue_name}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="relative flex shrink-0 items-center justify-between gap-5 border-t-2 border-dashed border-zinc-950/40 p-7 md:w-56 md:flex-col md:justify-center md:border-l-2 md:border-t-0">
+        <span className="absolute -left-3.5 -top-3.5 h-7 w-7 rounded-full bg-zinc-950" />
+        <span className="absolute -right-3.5 -top-3.5 h-7 w-7 rounded-full bg-zinc-950 md:-bottom-3.5 md:-left-3.5 md:right-auto md:top-auto" />
+        {date && (
+          <div className="text-center">
+            <span className="block text-6xl font-extrabold leading-none" style={display}>
+              {date.toLocaleDateString('en-IN', { day: '2-digit' })}
+            </span>
+            <span className="text-sm font-bold">{date.toLocaleDateString('en-IN', { month: 'long' })}</span>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex items-center gap-2 rounded-full bg-zinc-950 px-5 py-3 text-sm font-bold text-white hover:bg-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2"
+        >
+          <QrCode className="h-4 w-4" /> Show pass
+        </button>
+      </div>
+    </div>
+  );
+};
 
 const StudentDashboard = () => {
   const { user } = useAuth();
   const [analytics, setAnalytics] = useState(null);
   const [registrations, setRegistrations] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  // QR Modal
+  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
   const [selectedPass, setSelectedPass] = useState(null);
   const [showModal, setShowModal] = useState(false);
 
-  useEffect(() => {
-    fetchStudentData();
-  }, []);
-
-  const fetchStudentData = async () => {
+  const fetchStudentData = useCallback(async () => {
+    setStatus('loading');
     try {
       const [analyticsRes, regRes] = await Promise.all([
         api.get('/analytics/student'),
-        api.get('/registrations/my')
+        api.get('/registrations/my'),
       ]);
-
-      if (analyticsRes.data.success) {
-        setAnalytics(analyticsRes.data);
-      }
-      if (regRes.data.success) {
-        setRegistrations(regRes.data.registrations || []);
-      }
+      if (!analyticsRes.data.success || !regRes.data.success) throw new Error('Could not load dashboard');
+      setAnalytics(analyticsRes.data);
+      setRegistrations(regRes.data.registrations || []);
+      setStatus('ready');
     } catch (e) {
       console.error(e);
-    } finally {
-      setLoading(false);
+      setStatus('error');
     }
-  };
+  }, []);
 
-  const handleOpenPass = (reg) => {
-    setSelectedPass(reg);
+  useEffect(() => {
+    fetchStudentData();
+  }, [fetchStudentData]);
+
+  const openPass = (registration) => {
+    setSelectedPass(registration);
     setShowModal(true);
   };
+  const openUpcoming = (u) => openPass({ ...u, event_title: u.title });
 
-  const kpi = analytics?.kpi || {
-    total_registered: 0,
-    total_attended: 0,
-    certificates_earned: 0,
-    attendance_rate: 0
-  };
+  const kpi = analytics?.kpi || {};
+  const rate = Math.min(100, Math.max(0, Number(kpi.attendance_rate) || 0));
+  const [next, ...later] = [...(analytics?.upcoming || [])].sort(
+    (a, b) => (parseDate(a.event_date) || Infinity) - (parseDate(b.event_date) || Infinity)
+  );
+  const recent = registrations.slice(0, 5);
+  const firstName = user?.full_name?.trim().split(/\s+/)[0];
+
+  const stats = [
+    { label: 'Registered', value: kpi.total_registered || 0 },
+    { label: 'Attended', value: kpi.total_attended || 0 },
+    { label: 'Certificates', value: kpi.certificates_earned || 0, to: '/student/certificates' },
+    { label: 'Attendance rate', value: `${kpi.attendance_rate || 0}%`, bar: rate },
+  ];
 
   return (
-    <div className="space-y-8">
-      
-      {/* Welcome Banner */}
-      <div className="bg-zinc-900 rounded-2xl p-6 sm:p-8 border border-zinc-800 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-800 text-zinc-300 text-[11px] font-semibold uppercase tracking-wider mb-2 border border-zinc-700">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Student Profile</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Welcome, {user?.full_name}!
-            </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              USN: <span className="text-zinc-200 font-mono font-semibold">{user?.usn || 'N/A'}</span> • {user?.department || 'Department'} (Sem {user?.semester || 1})
-            </p>
-          </div>
+    <div className="space-y-12 text-zinc-100">
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap');`}</style>
 
-          <Link
-            to="/events"
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-sm flex items-center gap-2 self-start sm:self-auto transition"
-          >
-            <Calendar className="w-4 h-4" />
-            <span>Discover Events</span>
-          </Link>
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-4xl font-extrabold leading-none tracking-tight text-white sm:text-5xl" style={display}>
+            Hi{firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-400">
+            {user?.usn && <span className="font-mono font-semibold text-zinc-200">{user.usn}</span>}
+            {user?.department && <span>{user.department}</span>}
+            {user?.semester && <span>Semester {user.semester}</span>}
+          </p>
         </div>
-      </div>
+        <Link to="/events" className={`self-start rounded-full bg-white px-6 py-3 text-sm font-bold text-zinc-950 hover:bg-zinc-200 sm:self-auto ${focusRing}`}>
+          Find events
+        </Link>
+      </header>
 
-      {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <StatCard
-          title="Events Registered"
-          value={kpi.total_registered}
-          icon={Ticket}
-          subtitle="All confirmed passes"
-        />
-        <StatCard
-          title="Events Attended"
-          value={kpi.total_attended}
-          icon={CheckCircle}
-          subtitle="Verified PRESENT"
-        />
-        <StatCard
-          title="Certificates"
-          value={kpi.certificates_earned}
-          icon={Award}
-          subtitle="Digital credentials"
-        />
-        <StatCard
-          title="Attendance Rate"
-          value={`${kpi.attendance_rate || 0}%`}
-          icon={Clock}
-          subtitle="Verified check-ins"
-        />
-      </div>
-
-      {/* Upcoming Event Passes Carousel / Card */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <QrCode className="w-4 h-4 text-zinc-400" />
-            <span>Upcoming Event Passes</span>
-          </h2>
-          <Link to="/student/registrations" className="text-xs font-semibold text-zinc-300 hover:text-white flex items-center gap-1">
-            <span>All Registrations</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+      {status === 'loading' ? (
+        <div role="status" aria-label="Loading your dashboard" className="space-y-6">
+          <div className="h-56 rounded-3xl bg-zinc-900 motion-safe:animate-pulse" />
+          <div className="h-28 rounded-3xl bg-zinc-900 motion-safe:animate-pulse" />
+          <div className="h-64 rounded-3xl bg-zinc-900 motion-safe:animate-pulse" />
         </div>
+      ) : status === 'error' ? (
+        <div className="rounded-3xl border border-dashed border-zinc-700 px-6 py-16 text-center">
+          <WifiOff className="mx-auto h-8 w-8 text-zinc-500" />
+          <h2 className="mt-4 text-xl font-bold text-white" style={display}>Your dashboard didn’t load</h2>
+          <p className="mt-2 text-sm text-zinc-400">Check your connection, then try again.</p>
+          <button type="button" onClick={fetchStudentData} className={`mt-6 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 ${focusRing}`}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          <section aria-labelledby="passes">
+            <h2 id="passes" className={`mb-5 ${heading}`} style={display}>Your next pass</h2>
+            {next ? (
+              <>
+                <NextPass event={next} onOpen={() => openUpcoming(next)} />
+                {later.length > 0 && (
+                  <ul className="mt-3 divide-y divide-zinc-800">
+                    {later.map((u) => (
+                      <li key={u.registration_id} className="flex items-center gap-4 py-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-bold text-white">{u.title}</p>
+                          <p className="truncate text-sm text-zinc-400">{[when(u), u.venue_name, u.club_name].filter(Boolean).join(' | ')}</p>
+                        </div>
+                        <PassButton registration={{ ...u, event_title: u.title }} onOpen={openPass} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <div className="rounded-3xl border border-dashed border-zinc-700 p-8">
+                <p className="text-xl font-bold text-white" style={display}>No upcoming events yet</p>
+                <p className="mt-2 text-sm text-zinc-400">Register for an event and its entry pass appears here.</p>
+                <Link to="/events" className={`mt-4 inline-flex items-center gap-1 ${textLink}`}>
+                  Browse events <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </div>
+            )}
+          </section>
 
-        {analytics?.upcoming && analytics.upcoming.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {analytics.upcoming.map((u) => (
-              <div key={u.registration_id} className="bg-zinc-900 rounded-2xl p-5 border border-zinc-800 shadow-sm flex flex-col justify-between">
-                <div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-300 border border-zinc-700">
-                    {u.club_name}
-                  </span>
-                  <h3 className="text-sm font-bold text-white mt-2 line-clamp-1">{u.title}</h3>
-                  <div className="mt-3 space-y-1 text-xs text-zinc-400">
-                    <p className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>{formatDate(u.event_date)} {u.start_time ? `• ${formatTime(u.start_time)}` : ''}</span>
-                    </p>
-                    <p className="truncate text-zinc-500">{u.venue_name}</p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => handleOpenPass({
-                    ...u,
-                    event_title: u.title
-                  })}
-                  className="mt-4 w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-semibold border border-zinc-700 flex items-center justify-center gap-2 transition"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Show Entry QR Pass</span>
-                </button>
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-800 lg:grid-cols-4">
+            {stats.map((s) => (
+              <div key={s.label} className="bg-zinc-900 p-6">
+                <dt className="text-sm text-zinc-400">{s.label}</dt>
+                <dd className="mt-2 text-4xl font-extrabold text-white" style={display}>
+                  {s.to ? (
+                    <Link to={s.to} className={`inline-flex items-start gap-1 rounded hover:text-[#ffb454] ${focusRing}`}>
+                      {s.value} <ArrowUpRight className="h-4 w-4" />
+                    </Link>
+                  ) : (
+                    s.value
+                  )}
+                  {s.bar != null && (
+                    <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                      <span className="block h-full rounded-full" style={{ width: `${s.bar}%`, backgroundColor: ACCENT }} />
+                    </span>
+                  )}
+                </dd>
               </div>
             ))}
-          </div>
-        ) : (
-          <div className="p-8 text-center bg-zinc-900 rounded-2xl border border-zinc-800 text-xs text-zinc-400">
-            No upcoming events registered. Explore campus events to register for workshops and hackathons!
-          </div>
-        )}
-      </div>
+          </dl>
 
-      {/* Participation Ledger Table */}
-      <div className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 shadow-sm space-y-4">
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-zinc-400" />
-          <span>Recent Participation History</span>
-        </h2>
+          <section aria-labelledby="history">
+            <div className="mb-5 flex items-end justify-between gap-4">
+              <h2 id="history" className={heading} style={display}>Recent history</h2>
+              <Link to="/student/registrations" className={textLink}>All registrations</Link>
+            </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-zinc-800 text-zinc-400 uppercase text-[10px] tracking-wider">
-                <th className="pb-3 font-semibold">Event</th>
-                <th className="pb-3 font-semibold">Club</th>
-                <th className="pb-3 font-semibold">Date</th>
-                <th className="pb-3 font-semibold">Attendance</th>
-                <th className="pb-3 font-semibold">Certificate</th>
-                <th className="pb-3 font-semibold text-right">Pass</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {registrations.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-zinc-500 text-xs">
-                    No participation records found.
-                  </td>
-                </tr>
-              )}
-              {registrations.slice(0, 5).map((r) => (
-                <tr key={r.registration_id} className="hover:bg-zinc-800/30 transition">
-                  <td className="py-3 font-medium text-white max-w-[200px] truncate">{r.event_title}</td>
-                  <td className="py-3 text-zinc-400">{r.club_name}</td>
-                  <td className="py-3 text-zinc-300 font-medium">{formatDate(r.event_date)}</td>
-                  <td className="py-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      r.attendance_status === 'PRESENT'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : r.attendance_status === 'ABSENT'
-                        ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}>
-                      {r.attendance_status}
-                    </span>
-                  </td>
-                  <td className="py-3">
-                    {r.certificate_id ? (
-                      <Link
-                        to="/student/certificates"
-                        className="text-[11px] font-semibold text-white hover:underline flex items-center gap-1"
-                      >
-                        <Award className="w-3.5 h-3.5" />
-                        <span>Issued</span>
-                      </Link>
-                    ) : (
-                      <span className="text-zinc-500 text-[10px]">None</span>
-                    )}
-                  </td>
-                  <td className="py-3 text-right">
-                    <button
-                      onClick={() => handleOpenPass(r)}
-                      className="p-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-700 transition"
-                      title="View Pass"
-                    >
-                      <QrCode className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            {recent.length === 0 ? (
+              <p className="border-y border-zinc-800 py-10 text-center text-sm text-zinc-500">
+                Events you register for are listed here.
+              </p>
+            ) : (
+              <>
+                {/* Phones get a list; a six-column table doesn't fit. */}
+                <ul className="divide-y divide-zinc-800 border-y border-zinc-800 md:hidden">
+                  {recent.map((r) => (
+                    <li key={r.registration_id} className="flex gap-4 py-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-bold text-white">{r.event_title}</p>
+                        <p className="text-sm text-zinc-400">{r.club_name}, {formatDate(r.event_date)}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                          <Badge status={r.attendance_status} />
+                          {r.certificate_id && <CertificateLink id={r.certificate_id} />}
+                        </div>
+                      </div>
+                      <PassButton registration={r} onOpen={openPass} />
+                    </li>
+                  ))}
+                </ul>
 
-      {/* QR Pass Modal */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-zinc-800 text-zinc-500">
+                      <tr>
+                        {['Event', 'Date', 'Attendance', 'Certificate'].map((h) => (
+                          <th key={h} scope="col" className="pb-3 pr-4 font-medium">{h}</th>
+                        ))}
+                        <th scope="col" className="pb-3 text-right font-medium">Pass</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800 border-b border-zinc-800">
+                      {recent.map((r) => (
+                        <tr key={r.registration_id} className="hover:bg-zinc-900/60">
+                          <td className="max-w-xs py-4 pr-4">
+                            <span className="block truncate font-bold text-white">{r.event_title}</span>
+                            <span className="block truncate text-zinc-500">{r.club_name}</span>
+                          </td>
+                          <td className="whitespace-nowrap py-4 pr-4 text-zinc-300">{formatDate(r.event_date)}</td>
+                          <td className="py-4 pr-4"><Badge status={r.attendance_status} /></td>
+                          <td className="py-4 pr-4"><CertificateLink id={r.certificate_id} /></td>
+                          <td className="py-4">
+                            <div className="flex justify-end"><PassButton registration={r} onOpen={openPass} /></div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        </>
+      )}
+
       {selectedPass && (
-        <QRPassModal
-          isOpen={showModal}
-          onClose={() => setShowModal(false)}
-          passData={selectedPass}
-        />
+        <QRPassModal isOpen={showModal} onClose={() => setShowModal(false)} passData={selectedPass} />
       )}
     </div>
   );

@@ -1,29 +1,30 @@
 import React from 'react';
 
+const SERIF = "font-['Fraunces',Georgia,'Times_New_Roman',serif]";
+
 const StatCard = ({ title, value, icon: Icon, trend, subtitle }) => {
+  const display = typeof value === 'number' ? value.toLocaleString('en-IN') : value;
+  const trendText = typeof trend === 'string' ? trend.trim() : trend;
+  const negative = typeof trendText === 'string' && trendText.startsWith('-');
+
   return (
-    <div className="p-5 rounded-2xl bg-zinc-900 border border-zinc-800 shadow-sm transition-all hover:border-zinc-700">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-zinc-400 uppercase tracking-wider">{title}</span>
-        {Icon && (
-          <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300">
-            <Icon className="w-4 h-4" />
-          </div>
-        )}
+    <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors duration-200 hover:border-[#d8b46a]/40">
+      <div className="flex items-center gap-2 text-sm text-zinc-400">
+        {Icon && <Icon className="h-4 w-4 shrink-0 text-[#d8b46a]" />}
+        <span className="truncate">{title}</span>
       </div>
 
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-2xl font-bold tracking-tight text-white">{value}</span>
-        {subtitle && (
-          <span className="text-xs text-zinc-500 font-medium">{subtitle}</span>
-        )}
-      </div>
+      <p className={`${SERIF} mt-3 break-words text-4xl font-semibold leading-none tracking-tight text-white tabular-nums`}>
+        {display}
+      </p>
 
-      {trend && (
-        <div className="mt-2 text-[11px] flex items-center gap-1.5 text-zinc-400">
-          <span className="font-semibold text-emerald-400">{trend}</span>
-          <span className="text-zinc-500">vs historical baseline</span>
-        </div>
+      {(subtitle || trendText) && (
+        <p className="mt-2.5 flex flex-wrap items-baseline gap-x-2 text-[13px] text-zinc-500">
+          {trendText && (
+            <span className={`font-semibold ${negative ? 'text-rose-300' : 'text-emerald-300'}`}>{trendText}</span>
+          )}
+          {subtitle && <span>{subtitle}</span>}
+        </p>
       )}
     </div>
   );

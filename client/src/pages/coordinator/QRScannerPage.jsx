@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { 
-  QrCode, CheckCircle2, AlertCircle, Camera, Hash, 
-  ArrowLeft, RefreshCw, Upload, Video, VideoOff, 
-  Sparkles, Check, Image as ImageIcon
+import {
+  CheckCircle2, AlertCircle, Camera, Hash,
+  ArrowLeft, RefreshCw, Upload, Video, VideoOff
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { formatDate } from '../../utils/dateUtils';
+
+const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const FIELD =
+  'w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 transition focus:border-[#6b70ff] focus:outline-none focus:ring-2 focus:ring-[#3338e6]/40';
 
 const QRScannerPage = () => {
   const [events, setEvents] = useState([]);
@@ -24,11 +28,14 @@ const QRScannerPage = () => {
   const [cameraError, setCameraError] = useState('');
   const [cameras, setCameras] = useState([]);
   const [selectedCameraId, setSelectedCameraId] = useState('');
-  const [lastScanTimestamp, setLastScanTimestamp] = useState(0);
 
   const scannerRef = useRef(null);
   const fileInputRef = useRef(null);
   const isScanningRef = useRef(false);
+  // Refs so the camera's long-lived callback always sees the latest values
+  const lastScanRef = useRef(0);
+  const selectedEventRef = useRef('');
+  selectedEventRef.current = selectedEventId;
 
   useEffect(() => {
     fetchEvents();
@@ -37,6 +44,7 @@ const QRScannerPage = () => {
     return () => {
       stopCameraInternal();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchEvents = async () => {
@@ -62,7 +70,7 @@ const QRScannerPage = () => {
       const devices = await Html5Qrcode.getCameras();
       if (devices && devices.length > 0) {
         setCameras(devices);
-        setSelectedCameraId(devices[0].id);
+        setSelectedCameraId((prev) => prev || devices[0].id);
       }
     } catch (err) {
       console.log('Camera enumeration notice:', err);
@@ -133,11 +141,11 @@ const QRScannerPage = () => {
       isScanningRef.current = false;
       const msg = err?.message || '';
       if (msg.includes('NotAllowedError') || msg.includes('Permission')) {
-        setCameraError('Camera access was blocked. Please grant camera permission in your browser address bar.');
+        setCameraError('Camera access was blocked. Allow the camera from your browser address bar and try again.');
       } else if (msg.includes('NotFoundError') || msg.includes('DevicesNotFoundError')) {
-        setCameraError('No compatible camera found on this device. Please connect a webcam or upload a pass image.');
+        setCameraError('No camera found on this device. Connect a webcam or scan from an image instead.');
       } else {
-        setCameraError('Unable to activate camera optical scanner. Please check browser permissions or upload an image.');
+        setCameraError("The camera couldn't start. Check your browser permissions or scan from an image instead.");
       }
     }
   };
@@ -157,10 +165,10 @@ const QRScannerPage = () => {
   const handleCameraDecodedText = (decodedText) => {
     const now = Date.now();
     // Debounce scans by 2.5 seconds to avoid multi-reads
-    if (now - lastScanTimestamp < 2500) {
+    if (now - lastScanRef.current < 2500) {
       return;
     }
-    setLastScanTimestamp(now);
+    lastScanRef.current = now;
     playScanBeep();
     processCheckIn(decodedText);
   };
@@ -186,7 +194,7 @@ const QRScannerPage = () => {
       processCheckIn(decodedText);
     } catch (err) {
       console.error('File scan error:', err);
-      setError('No valid student QR code detected in the uploaded image.');
+      setError('No valid student QR code was found in that image.');
     } finally {
       setLoading(false);
       if (fileInputRef.current) {
@@ -196,8 +204,10 @@ const QRScannerPage = () => {
   };
 
   const processCheckIn = async (token) => {
-    if (!selectedEventId) {
-      setError('Please select an active event first.');
+    const eventId = selectedEventRef.current;
+
+    if (!eventId) {
+      setError('Pick an event first.');
       return;
     }
 
@@ -209,7 +219,7 @@ const QRScannerPage = () => {
 
     try {
       const res = await api.post('/attendance/scan', {
-        event_id: parseInt(selectedEventId, 10),
+        event_id: parseInt(eventId, 10),
         token: token.trim()
       });
 
@@ -238,304 +248,277 @@ const QRScannerPage = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      
-      {/* Navigation Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <Link to="/coordinator" className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white transition">
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Coordinator Hub</span>
-        </Link>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <Link
+        to="/coordinator"
+        className={`inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-400 transition hover:text-white ${FOCUS}`}
+      >
+        <ArrowLeft className="h-4 w-4" />
+        <span>Coordinator hub</span>
+      </Link>
+
+      <div>
+        <h1 className={`${DISPLAY} text-4xl font-extrabold leading-none tracking-tighter text-white sm:text-5xl`}>
+          Gate scanner
+        </h1>
+        <p className="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400">
+          Point the camera at a student's QR pass, or type in their pass token if the screen won't scan.
+        </p>
       </div>
 
-      <div className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 shadow-sm space-y-6">
-        
-        {/* Header Title & Badge */}
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-800 text-zinc-300 text-[11px] font-semibold uppercase tracking-wider mb-2 border border-zinc-700">
-            <Camera className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Gate Access Verification System</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">QR Code Attendance Scanner</h1>
-          <p className="text-xs text-zinc-400 mt-1">
-            Point camera at student's digital pass or manually enter the pass verification token
+      {/* Event picker */}
+      <div>
+        <label htmlFor="scan-event" className="mb-1.5 block text-[13px] font-semibold text-zinc-300">
+          Taking attendance for
+        </label>
+        {events.length === 0 ? (
+          <p className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-400">
+            No active events found. Create an event first to take attendance.
           </p>
-        </div>
+        ) : (
+          <select
+            id="scan-event"
+            value={selectedEventId}
+            onChange={(e) => setSelectedEventId(e.target.value)}
+            className={`${FIELD} font-semibold`}
+          >
+            {events.map((ev) => (
+              <option key={ev.id} value={ev.id}>
+                {ev.title} ({ev.venue_name}, {formatDate(ev.event_date)})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
 
-        {/* Select Event */}
-        <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-1.5">Scanning Attendance For Event:</label>
-          {events.length === 0 ? (
-            <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800 text-xs text-zinc-400">
-              No active events found. Create an event first to take attendance.
-            </div>
-          ) : (
-            <select
-              value={selectedEventId}
-              onChange={(e) => setSelectedEventId(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs font-semibold focus:outline-none focus:border-zinc-500"
-            >
-              {events.map(ev => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.title} ({ev.venue_name} • {formatDate(ev.event_date)})
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        {/* Live Feedback Banners */}
+      {/* Scan result: big and legible at arm's length */}
+      <div role="status" aria-live="polite">
         {result && (
-          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-between gap-3 animate-fadeIn">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 shrink-0 text-emerald-400" />
-              <div>
-                <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                  <span>ATTENDANCE CONFIRMED</span>
-                  <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">
-                    Certificate Ready
-                  </span>
-                </h4>
-                <p className="text-xs text-zinc-300 mt-0.5">{result.studentName} ({result.studentUsn}) marked PRESENT.</p>
+          <div className="flex flex-col justify-between gap-3 rounded-2xl bg-[#5fe3a1] p-5 text-[#14152e] sm:flex-row sm:items-center sm:p-6">
+            <div className="flex items-start gap-3.5">
+              <CheckCircle2 className="mt-1 h-7 w-7 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-bold">Checked in</p>
+                <p className={`${DISPLAY} break-words text-3xl font-extrabold leading-tight tracking-tight`}>
+                  {result.studentName}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums">{result.studentUsn}</p>
+                {result.certificateGenerated && (
+                  <p className="mt-2 inline-block rounded-full bg-[#14152e]/10 px-3 py-1 text-[13px] font-semibold">
+                    Certificate issued
+                  </p>
+                )}
               </div>
             </div>
-            <span className="text-[11px] font-mono text-zinc-400">{result.time}</span>
+            <span className="text-sm font-semibold tabular-nums sm:self-start">{result.time}</span>
           </div>
         )}
 
         {error && (
-          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center gap-3 animate-fadeIn">
-            <AlertCircle className="w-5 h-5 shrink-0" />
+          <div className="flex items-start gap-3.5 rounded-2xl bg-[#ff6f86] p-5 text-[#14152e] sm:p-6">
+            <AlertCircle className="mt-1 h-7 w-7 shrink-0" />
             <div>
-              <h4 className="text-xs font-bold text-white uppercase">Check-In Rejected</h4>
-              <p className="text-xs text-rose-300 mt-0.5">{error}</p>
+              <p className="text-sm font-bold">Check-in rejected</p>
+              <p className={`${DISPLAY} text-2xl font-extrabold leading-tight tracking-tight`}>{error}</p>
             </div>
           </div>
         )}
+      </div>
 
-        {/* Main Grid: Optical Viewfinder & Manual Entry */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-          
-          {/* Viewfinder Camera Box */}
-          <div className="bg-zinc-950 rounded-2xl p-4 border border-zinc-800 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                <Camera className="w-4 h-4 text-emerald-400" />
-                <span>Camera Optical Scanner</span>
-              </p>
-              {cameraActive && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <span>Active</span>
-                </span>
-              )}
-            </div>
-            
-            {/* Camera Viewfinder Screen Area */}
-            <div className="relative w-full aspect-square max-h-[310px] bg-zinc-900/90 rounded-xl border border-zinc-800 overflow-hidden flex items-center justify-center">
-              
-              {/* HTML5 QR Code Mount Canvas (Always Present in DOM) */}
-              <div 
-                id="qr-reader" 
-                className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
-              ></div>
-
-              {/* Active Scanner HUD Overlay */}
-              {cameraActive && (
-                <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-between p-3 z-10">
-                  {/* Status Pill */}
-                  <div className="px-2.5 py-0.5 rounded-full bg-zinc-950/80 border border-zinc-700/80 backdrop-blur-md">
-                    <span className="text-[10px] font-mono text-emerald-300 font-semibold tracking-wide uppercase">
-                      Laser Targeting Active
-                    </span>
-                  </div>
-
-                  {/* High-Tech Framing Brackets with Sweep Laser */}
-                  <div className="relative w-48 h-48 border border-emerald-400/30 rounded-2xl flex items-center justify-center">
-                    {/* Corner Reticles */}
-                    <div className="absolute -top-0.5 -left-0.5 w-5 h-5 border-t-2 border-l-2 border-emerald-400 rounded-tl-md"></div>
-                    <div className="absolute -top-0.5 -right-0.5 w-5 h-5 border-t-2 border-r-2 border-emerald-400 rounded-tr-md"></div>
-                    <div className="absolute -bottom-0.5 -left-0.5 w-5 h-5 border-b-2 border-l-2 border-emerald-400 rounded-bl-md"></div>
-                    <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 border-b-2 border-r-2 border-emerald-400 rounded-br-md"></div>
-
-                    {/* Animated Emerald Laser Beam */}
-                    <div className="absolute left-1 right-1 h-0.5 bg-emerald-400 shadow-[0_0_10px_#34d399] animate-laser"></div>
-                  </div>
-
-                  {/* Guidance text */}
-                  <div className="px-2.5 py-0.5 rounded-md bg-zinc-950/80 border border-zinc-800 text-[10px] text-zinc-300 backdrop-blur-md">
-                    Center student QR pass within frame
-                  </div>
-                </div>
-              )}
-
-              {/* Inactive Scanner Standby Screen */}
-              {!cameraActive && (
-                <div className="p-5 text-center space-y-3.5 max-w-xs">
-                  <div className="w-14 h-14 mx-auto rounded-2xl bg-zinc-800/80 border border-zinc-700 flex items-center justify-center text-zinc-300 shadow-sm">
-                    <Camera className="w-7 h-7 text-emerald-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-white uppercase tracking-wider">Optical Scanner Standby</h3>
-                    <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
-                      Start webcam for real-time video scanning or upload a QR image pass directly.
-                    </p>
-                  </div>
-
-                  {cameraError && (
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] text-left">
-                      <p className="font-semibold text-white">Notice:</p>
-                      <p className="mt-0.5 leading-tight">{cameraError}</p>
-                    </div>
-                  )}
-
-                  <div className="flex flex-col gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={cameraLoading}
-                      onClick={() => startCamera(selectedCameraId)}
-                      className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-50"
-                    >
-                      {cameraLoading ? (
-                        <>
-                          <RefreshCw className="w-4 h-4 animate-spin text-zinc-950" />
-                          <span>Requesting Camera...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Video className="w-4 h-4 text-zinc-950" />
-                          <span>Turn On Camera Scanner</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full py-2 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
-                    >
-                      <Upload className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>Scan From Image File</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Hidden File Input for QR Image Scan */}
-            <input 
-              ref={fileInputRef}
-              type="file" 
-              accept="image/*" 
-              onChange={handleImageFile} 
-              className="hidden" 
-            />
-
-            {/* Bottom Camera Toolbar When Active */}
+      {/* Camera + manual entry */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        {/* Camera */}
+        <section className="flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className={`${DISPLAY} flex items-center gap-2 text-lg font-bold tracking-tight text-white`}>
+              <Camera className="h-4 w-4 text-[#8a8eff]" />
+              Camera
+            </h2>
             {cameraActive && (
-              <div className="mt-3 pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-                {cameras.length > 1 ? (
-                  <select
-                    value={selectedCameraId}
-                    onChange={(e) => {
-                      setSelectedCameraId(e.target.value);
-                      startCamera(e.target.value);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 text-[11px] font-medium"
-                  >
-                    {cameras.map((c, i) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label || `Camera ${i + 1}`}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="text-[11px] text-zinc-500 font-mono">Webcam Stream Active</span>
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-300">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                Scanning
+              </span>
+            )}
+          </div>
+
+          <div className="relative flex aspect-square max-h-[320px] w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-950">
+            {/* html5-qrcode mounts here; keep it in the DOM at all times */}
+            <div id="qr-reader" className={`h-full w-full ${cameraActive ? 'block' : 'hidden'}`} />
+
+            {cameraActive && (
+              <p className="pointer-events-none absolute inset-x-3 bottom-3 rounded-lg bg-zinc-950/80 px-3 py-1.5 text-center text-xs text-zinc-300 backdrop-blur-md">
+                Keep the QR code inside the square
+              </p>
+            )}
+
+            {!cameraActive && (
+              <div className="w-full max-w-xs space-y-4 p-5 text-center">
+                <div>
+                  <h3 className="font-semibold text-white">Camera is off</h3>
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-400">
+                    Turn it on to scan live, or pick a saved image of the pass.
+                  </p>
+                </div>
+
+                {cameraError && (
+                  <p className="rounded-xl border-l-4 border-amber-300 bg-amber-300/10 px-3 py-2.5 text-left text-[13px] leading-snug text-amber-200">
+                    {cameraError}
+                  </p>
                 )}
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-2">
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 transition"
-                    title="Upload QR File"
+                    disabled={cameraLoading}
+                    onClick={() => startCamera(selectedCameraId)}
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl bg-[#3338e6] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#4a4fff] active:translate-y-px disabled:opacity-60 ${FOCUS}`}
                   >
-                    <Upload className="w-3.5 h-3.5" />
+                    {cameraLoading ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        <span>Starting camera…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Video className="h-4 w-4" />
+                        <span>Turn on camera</span>
+                      </>
+                    )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={stopCameraInternal}
-                    className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition"
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-800 ${FOCUS}`}
                   >
-                    <VideoOff className="w-3.5 h-3.5" />
-                    <span>Stop Camera</span>
+                    <Upload className="h-4 w-4 text-zinc-400" />
+                    <span>Scan from image</span>
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Manual Token Fallback */}
-          <div className="bg-zinc-950 rounded-2xl p-5 border border-zinc-800 flex flex-col justify-between space-y-4">
-            <div>
-              <p className="text-xs font-semibold text-zinc-300 mb-1 flex items-center gap-1.5">
-                <Hash className="w-4 h-4 text-emerald-400" />
-                <span>Manual Token Entry (Barcode / String)</span>
-              </p>
-              <p className="text-[11px] text-zinc-400 mb-3">
-                If the student device has low screen brightness or camera fails, enter their registration token directly.
-              </p>
+          {/* Hidden file input for QR image scan */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageFile}
+            className="hidden"
+          />
 
-              <form onSubmit={handleManualSubmit} className="space-y-3">
-                <input
-                  type="text"
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="e.g. PASS-4-1-84D..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
-                />
+          {cameraActive && (
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-800 pt-3">
+              {cameras.length > 1 ? (
+                <select
+                  value={selectedCameraId}
+                  onChange={(e) => {
+                    setSelectedCameraId(e.target.value);
+                    startCamera(e.target.value);
+                  }}
+                  aria-label="Choose camera"
+                  className="min-w-0 max-w-[10rem] rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-[13px] text-zinc-200"
+                >
+                  {cameras.map((c, i) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label || `Camera ${i + 1}`}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-[13px] text-zinc-500">Camera is on</span>
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`rounded-lg border border-zinc-700 p-2 text-zinc-300 transition hover:bg-zinc-800 ${FOCUS}`}
+                  title="Scan from image"
+                  aria-label="Scan from image"
+                >
+                  <Upload className="h-4 w-4" />
+                </button>
 
                 <button
-                  type="submit"
-                  disabled={loading || !tokenInput.trim() || !selectedEventId}
-                  className="w-full py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-2 transition disabled:opacity-50"
+                  type="button"
+                  onClick={stopCameraInternal}
+                  className={`flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-[13px] font-semibold text-rose-300 transition hover:bg-rose-400/20 ${FOCUS}`}
                 >
-                  {loading ? 'Validating Token...' : 'Confirm Attendance'}
+                  <VideoOff className="h-4 w-4" />
+                  <span>Stop</span>
                 </button>
-              </form>
+              </div>
             </div>
+          )}
+        </section>
 
-            {/* Quick Operational Notes */}
-            <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[10px] text-zinc-400 space-y-1.5">
-              <p className="font-semibold text-zinc-300">Operational Security Notes:</p>
-              <p>• Only students registered for this specific event can be checked in.</p>
-              <p>• Attendance is only recorded on the exact scheduled date of the event.</p>
-              <p>• Duplicate scans are blocked by atomic database stored procedures.</p>
-            </div>
-          </div>
-        </div>
+        {/* Manual token */}
+        <section className="flex flex-col justify-between gap-6 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
+          <div>
+            <h2 className={`${DISPLAY} mb-1 flex items-center gap-2 text-lg font-bold tracking-tight text-white`}>
+              <Hash className="h-4 w-4 text-[#8a8eff]" />
+              Enter a token
+            </h2>
+            <p className="mb-4 text-[13px] leading-relaxed text-zinc-400">
+              Use this when the student's screen is too dim or the camera won't read the pass.
+            </p>
 
-        {/* Scan Log History */}
-        {recentScans.length > 0 && (
-          <div className="pt-4 border-t border-zinc-800">
-            <h3 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
-              Recent Verified Check-Ins (Session Audit)
-            </h3>
-            <div className="divide-y divide-zinc-800 text-xs">
-              {recentScans.map((s, idx) => (
-                <div key={idx} className="py-2.5 flex items-center justify-between text-zinc-300">
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    <span className="font-medium text-white">{s.studentName} ({s.studentUsn})</span>
-                  </div>
-                  <span className="text-zinc-500 font-mono text-[11px]">{s.time}</span>
-                </div>
-              ))}
-            </div>
+            <form onSubmit={handleManualSubmit} className="space-y-3">
+              <label htmlFor="token" className="sr-only">Pass token</label>
+              <input
+                id="token"
+                type="text"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                placeholder="e.g. PASS-4-1-84D..."
+                className={`${FIELD} tabular-nums`}
+              />
+
+              <button
+                type="submit"
+                disabled={loading || !tokenInput.trim() || !selectedEventId}
+                className={`w-full rounded-xl bg-[#eceaff] px-4 py-3 text-sm font-bold text-[#14152e] transition hover:bg-white active:translate-y-px disabled:opacity-50 ${FOCUS}`}
+              >
+                {loading ? 'Checking…' : 'Check in'}
+              </button>
+            </form>
           </div>
-        )}
+
+          <div className="border-t border-zinc-800 pt-4">
+            <p className="mb-2 text-[13px] font-semibold text-zinc-300">Good to know</p>
+            <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-zinc-400">
+              <li>Only students registered for this event can be checked in.</li>
+              <li>Attendance is only recorded on the event's scheduled date.</li>
+              <li>Scanning the same pass twice won't count twice.</li>
+            </ul>
+          </div>
+        </section>
       </div>
+
+      {/* Session log */}
+      {recentScans.length > 0 && (
+        <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className={`${DISPLAY} text-lg font-bold tracking-tight text-white`}>Checked in this session</h2>
+            <span className="text-[13px] text-zinc-400">Last {recentScans.length}</span>
+          </div>
+          <ul className="divide-y divide-zinc-800">
+            {recentScans.map((s, idx) => (
+              <li key={idx} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                  <span className="truncate font-semibold text-white">{s.studentName}</span>
+                  <span className="shrink-0 text-[13px] tabular-nums text-zinc-400">{s.studentUsn}</span>
+                </div>
+                <span className="shrink-0 text-[13px] tabular-nums text-zinc-500">{s.time}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 };

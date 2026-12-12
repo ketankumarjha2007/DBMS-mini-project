@@ -1,134 +1,147 @@
 import React, { useState, useEffect } from 'react';
-import { X, QrCode, Calendar, MapPin, ShieldCheck, Copy, Check } from 'lucide-react';
+import { X, Copy, Check } from 'lucide-react';
 import QRCode from 'qrcode';
 import { formatDate, formatTime } from '../../utils/dateUtils';
 
+const SERIF = "font-['Fraunces',Georgia,'Times_New_Roman',serif]";
+
+const getToken = (pass) =>
+  pass?.registration_token || pass?.token || (pass?.id ? `REG-${pass.id}` : '');
+
 const QRPassModal = ({ isOpen, onClose, passData }) => {
   const [qrSrc, setQrSrc] = useState('');
+  const [qrFailed, setQrFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const token = getToken(passData);
+  const savedQr = passData?.qr_code_url;
 
   useEffect(() => {
-    if (!passData) return;
+    let cancelled = false;
+    // Clear the previous pass so an old QR never shows for a new event
+    setQrSrc('');
+    setQrFailed(false);
+    setCopied(false);
 
-    // Generate high-resolution QR data URL from the registration token
-    const token = passData.registration_token || passData.token || `REG-${passData.id || ''}`;
-    
-    if (token) {
-      QRCode.toDataURL(token, {
-        width: 320,
-        margin: 1.5,
-        color: {
-          dark: '#000000',
-          light: '#ffffff'
-        },
-        errorCorrectionLevel: 'H'
-      })
-        .then((url) => setQrSrc(url))
-        .catch(() => {
-          // Fallback to passData.qr_code_url or external QR API
-          if (passData.qr_code_url && passData.qr_code_url.startsWith('data:image')) {
-            setQrSrc(passData.qr_code_url);
-          } else {
-            setQrSrc(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(token)}`);
-          }
-        });
-    } else if (passData.qr_code_url) {
-      setQrSrc(passData.qr_code_url);
+    const useSaved = () => {
+      if (savedQr) setQrSrc(savedQr);
+      else setQrFailed(true);
+    };
+
+    if (!token) {
+      useSaved();
+      return undefined;
     }
-  }, [passData]);
+
+    QRCode.toDataURL(token, {
+      width: 320,
+      margin: 1.5,
+      color: { dark: '#000000', light: '#ffffff' },
+      errorCorrectionLevel: 'H',
+    })
+      .then((url) => { if (!cancelled) setQrSrc(url); })
+      .catch(() => { if (!cancelled) useSaved(); });
+
+    return () => { cancelled = true; };
+  }, [token, savedQr]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !passData) return null;
 
-  const handleCopy = () => {
-    const token = passData.registration_token || passData.token || '';
-    if (token) {
-      navigator.clipboard.writeText(token);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(token);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
     }
   };
 
-  const token = passData.registration_token || passData.token || 'N/A';
+  const rows = [
+    ['Date', passData.event_date ? formatDate(passData.event_date) : 'To be announced'],
+    ['Time', passData.start_time ? formatTime(passData.start_time) : 'To be announced'],
+    ['Venue', [passData.venue_name || 'Campus venue', passData.building].filter(Boolean).join(', ')],
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl text-center">
-        
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-          aria-label="Close"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        {/* Badge */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-400 uppercase tracking-wider mb-3">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Verified Event Pass</span>
+    <div
+      className="fixed inset-0 z-50 flex overflow-y-auto bg-black/85 p-4 backdrop-blur-sm animate-fadeIn"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pass-title"
+        onClick={(e) => e.stopPropagation()}
+        className="relative m-auto w-full max-w-[22rem] rounded-lg border border-stone-800 bg-[#1b1917]"
+      >
+        <div className="flex items-start justify-between gap-4 p-5">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold leading-5 text-[#d8b46a]">{passData.club_name || 'Host club'}</p>
+            <h3 id="pass-title" className={`${SERIF} mt-1 line-clamp-2 text-xl font-semibold leading-7 text-stone-50`}>
+              {passData.event_title || 'Campus event'}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            autoFocus
+            aria-label="Close"
+            className="-mr-1.5 -mt-1.5 rounded-md p-1.5 text-stone-400 hover:bg-stone-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d8b46a]"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
-        <h3 className="text-base font-semibold text-zinc-100 line-clamp-1">{passData.event_title || 'Campus Event'}</h3>
-        <p className="text-xs text-zinc-400 mt-0.5">{passData.club_name || 'Host Club'}</p>
-
-        {/* Dynamic High-Contrast QR Code Display */}
-        <div className="my-5 p-3 rounded-xl bg-white mx-auto inline-block shadow-md">
-          {qrSrc ? (
-            <img
-              src={qrSrc}
-              alt="Official Entry QR Pass"
-              className="w-48 h-48 object-contain rounded"
-            />
-          ) : (
-            <div className="w-48 h-48 flex items-center justify-center bg-zinc-100 text-zinc-500 text-xs">
-              Generating QR Pass...
-            </div>
-          )}
+        <div className="px-5 pb-5">
+          <div className="flex justify-center rounded-md bg-white p-4">
+            {qrSrc ? (
+              <img src={qrSrc} alt="Entry QR code" className="h-52 w-52 object-contain" />
+            ) : (
+              <div className="flex h-52 w-52 items-center justify-center text-center text-sm text-stone-500">
+                {qrFailed ? 'QR code unavailable. Show the token below.' : 'Generating QR code…'}
+              </div>
+            )}
+          </div>
+          <p className="mt-3 text-center text-[13px] text-stone-400">Show this to the coordinator at check-in.</p>
         </div>
 
-        {/* Token string with Copy Action */}
-        <div className="bg-zinc-950 rounded-xl p-3 border border-zinc-800 text-left mb-4">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Attendance Token</span>
-            <button
-              onClick={handleCopy}
-              className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white font-medium transition-colors"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3 h-3 text-emerald-400" />
-                  <span className="text-emerald-400 text-[10px]">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3 h-3" />
-                  <span className="text-[10px]">Copy</span>
-                </>
+        <div className="relative border-t border-dashed border-stone-700 p-5">
+          <span aria-hidden="true" className="absolute -left-px -top-2 h-4 w-2 rounded-r-full border border-l-0 border-stone-800 bg-[#080706]" />
+          <span aria-hidden="true" className="absolute -right-px -top-2 h-4 w-2 rounded-l-full border border-r-0 border-stone-800 bg-[#080706]" />
+
+          <dl className="space-y-1 text-sm leading-6">
+            {rows.map(([label, value]) => (
+              <div key={label} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-4">
+                <dt className="text-stone-500">{label}</dt>
+                <dd className="text-stone-200">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mt-4 border-t border-stone-800 pt-4">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="text-stone-500">Attendance token</span>
+              {token && (
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#e6c67f] hover:text-[#f2d99c]"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
               )}
-            </button>
-          </div>
-          <p className="text-xs font-mono font-semibold text-zinc-200 truncate select-all">{token}</p>
-        </div>
-
-        {/* Event Logistics Summary */}
-        <div className="space-y-2 text-xs text-zinc-300 text-left bg-zinc-950/60 rounded-xl p-3 border border-zinc-800/80">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            <span>
-              {passData.event_date ? formatDate(passData.event_date) : 'Date TBD'} 
-              {passData.start_time ? ` • ${formatTime(passData.start_time)}` : ''}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            <span className="truncate">{passData.venue_name || 'Campus Venue'} {passData.building ? `(${passData.building})` : ''}</span>
+            </div>
+            <p className="mt-1 select-all break-all font-mono text-[13px] text-stone-200">{token || 'Not available'}</p>
           </div>
         </div>
-
-        <p className="text-[11px] text-zinc-400 mt-4 leading-relaxed">
-          Present this optical QR pass to the coordinator at venue check-in.
-        </p>
       </div>
     </div>
   );

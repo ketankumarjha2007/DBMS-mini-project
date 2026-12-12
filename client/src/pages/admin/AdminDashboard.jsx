@@ -2,37 +2,34 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Users, Building, Calendar, Ticket, Award, CheckCircle,
-  ShieldCheck, AlertCircle, TrendingUp, BarChart2, PieChart as PieIcon, ArrowRight, RefreshCw
+  AlertCircle, ArrowRight, RefreshCw
 } from 'lucide-react';
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 import api from '../../api/axios';
-import StatCard from '../../components/common/StatCard';
 
+const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+
+// One palette shared with the rest of the app: ultramarine, signal yellow, mint, rose and friends
 const CATEGORY_COLORS = [
-  '#6366f1', // Indigo - Technical & Coding
-  '#ec4899', // Pink - Cultural & Arts
-  '#10b981', // Emerald - Sports & Fitness
-  '#f59e0b', // Amber - Management & Entrepreneurship
-  '#8b5cf6', // Violet - Workshops & Seminars
-  '#06b6d4', // Cyan - Social & Community
-  '#3b82f6', // Blue
-  '#f43f5e'  // Rose
+  '#6b70ff', '#ffc93c', '#5fe3a1', '#ff6f86',
+  '#b8bbff', '#38bdf8', '#fb923c', '#c084fc'
 ];
 
-const CARD = 'min-w-0 bg-zinc-900 rounded-2xl p-4 sm:p-6 border border-zinc-800 shadow-sm space-y-4';
+const CARD = 'min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-7';
 
 const TOOLTIP_PROPS = {
-  contentStyle: { backgroundColor: '#09090b', border: '1px solid #3f3f46', borderRadius: '8px', fontSize: '12px' },
+  contentStyle: { backgroundColor: '#09090b', border: '1px solid #3f3f46', borderRadius: '10px', fontSize: '13px' },
   labelStyle: { color: '#ffffff', fontWeight: 600 },
   itemStyle: { color: '#e4e4e7' }
 };
 
 const AXIS_PROPS = {
-  stroke: '#52525b',
-  tick: { fill: '#a1a1aa', fontSize: 11 },
+  stroke: '#3f3f46',
+  tick: { fill: '#a1a1aa', fontSize: 12 },
   tickLine: false
 };
 
@@ -42,52 +39,28 @@ const formatDate = (value) => {
   return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
-const SectionHeader = ({ icon: Icon, title, subtitle, children }) => (
-  <div className="flex flex-wrap items-center justify-between gap-2">
+const SectionHeader = ({ title, subtitle, children }) => (
+  <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
     <div>
-      <h3 className="text-sm font-bold text-white flex items-center gap-2">
-        {Icon && <Icon className="w-4 h-4 text-zinc-400 shrink-0" />}
-        <span>{title}</span>
-      </h3>
-      {subtitle && <p className="text-[11px] text-zinc-400 mt-1">{subtitle}</p>}
+      <h2 className={`${DISPLAY} text-2xl font-bold tracking-tight text-white`}>{title}</h2>
+      {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
     </div>
     {children}
   </div>
 );
 
 const EmptyState = ({ message }) => (
-  <div className="h-full min-h-[10rem] flex items-center justify-center text-center text-xs text-zinc-400 border border-dashed border-zinc-800 rounded-xl px-4">
+  <div className="flex h-full min-h-[10rem] items-center justify-center rounded-xl border border-dashed border-zinc-800 px-4 text-center text-sm text-zinc-400">
     {message}
   </div>
 );
 
 const LegendDot = ({ color, label }) => (
-  <span className="flex items-center gap-1.5 text-[11px] text-zinc-300">
-    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: color }} />
+  <span className="flex items-center gap-2 text-[13px] text-zinc-300">
+    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
     {label}
   </span>
 );
-
-const CustomCategoryTooltip = ({ active, payload, total }) => {
-  if (active && payload && payload.length) {
-    const data = payload[0];
-    const count = data.value;
-    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-    return (
-      <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-xs max-w-[220px]">
-        <div className="flex items-start gap-1.5 font-semibold text-white mb-1">
-          <span className="w-2 h-2 mt-1 rounded-full shrink-0" style={{ backgroundColor: data.payload.fill }} />
-          <span className="break-words">{data.name}</span>
-        </div>
-        <div className="text-zinc-400 flex items-center justify-between gap-4">
-          <span>Events:</span>
-          <span className="font-bold text-white">{count} ({pct}%)</span>
-        </div>
-      </div>
-    );
-  }
-  return null;
-};
 
 const AdminDashboard = () => {
   const [analytics, setAnalytics] = useState(null);
@@ -116,15 +89,9 @@ const AdminDashboard = () => {
     }
   };
 
-  const kpi = analytics?.kpi || {
-    total_students: 0,
-    total_clubs: 0,
-    total_events: 0,
-    total_registrations: 0,
-    total_attendees: 0,
-    total_certificates_issued: 0,
-    pending_approvals: 0
-  };
+  const kpi = analytics?.kpi || {};
+  const num = (v) => (analytics ? (Number(v) || 0).toLocaleString('en-IN') : '–');
+  const pending = Number(kpi.pending_approvals) || 0;
 
   // SQL counts can arrive as strings, so convert them to numbers for the charts
   const monthlyTrend = (analytics?.monthlyTrend || []).map((m) => ({
@@ -132,11 +99,13 @@ const AdminDashboard = () => {
     total_registrations: Number(m.total_registrations) || 0
   }));
 
-  const categories = (analytics?.categoryBreakdown || []).map((c, i) => ({
-    ...c,
-    event_count: Number(c.event_count) || 0,
-    fill: CATEGORY_COLORS[i % CATEGORY_COLORS.length]
-  }));
+  const categories = (analytics?.categoryBreakdown || [])
+    .map((c, i) => ({
+      ...c,
+      event_count: Number(c.event_count) || 0,
+      color: CATEGORY_COLORS[i % CATEGORY_COLORS.length]
+    }))
+    .sort((a, b) => b.event_count - a.event_count);
   const categoryTotal = categories.reduce((sum, c) => sum + c.event_count, 0);
 
   const clubs = (analytics?.clubBreakdown || []).map((c) => ({
@@ -148,169 +117,173 @@ const AdminDashboard = () => {
 
   const recent = analytics?.recentRegistrations || [];
 
+  const stats = [
+    { label: 'Students', value: num(kpi.total_students), icon: Users },
+    { label: 'Active clubs', value: num(kpi.total_clubs), icon: Building },
+    { label: 'Events', value: num(kpi.total_events), icon: Calendar },
+    { label: 'Registrations', value: num(kpi.total_registrations), icon: Ticket },
+    { label: 'Attendees', value: num(kpi.total_attendees), icon: CheckCircle },
+    { label: 'Certificates', value: num(kpi.total_certificates_issued), icon: Award },
+  ];
+
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse" role="status" aria-label="Loading dashboard">
-        <div className="h-32 rounded-2xl bg-zinc-900 border border-zinc-800" />
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-24 rounded-2xl bg-zinc-900 border border-zinc-800" />
-          ))}
+      <div className="animate-pulse space-y-6" role="status" aria-label="Loading dashboard">
+        <div className="h-64 rounded-3xl bg-zinc-900" />
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          <div className="h-80 rounded-2xl bg-zinc-900 xl:col-span-2" />
+          <div className="h-80 rounded-2xl bg-zinc-900" />
         </div>
-        <div className="h-80 rounded-2xl bg-zinc-900 border border-zinc-800" />
+        <div className="h-80 rounded-2xl bg-zinc-900" />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-
-      {/* Header Banner */}
-      <div className="bg-zinc-900 rounded-2xl p-5 sm:p-8 border border-zinc-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-800 text-zinc-200 text-[11px] font-semibold uppercase tracking-wider mb-2 border border-zinc-700">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>Administrative Command Center</span>
+      {/* Hero */}
+      <section className="rounded-3xl bg-[#3338e6] px-6 pb-7 pt-7 text-white shadow-[0_40px_80px_-45px_rgba(51,56,230,0.7)] sm:px-9 sm:pt-9">
+        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
+          <div className="min-w-0">
+            <h1 className={`${DISPLAY} text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl`}>
+              Campus overview
+            </h1>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-white/75">
+              Registrations, attendance and club activity across campus.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Campus Executive Dashboard</h1>
-          <p className="text-xs text-zinc-400 mt-1">
-            Global metrics, event approval queue, clubs roster and participation analytics
-          </p>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={fetchAnalytics}
+              className={`inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/25 ${FOCUS}`}
+            >
+              <RefreshCw className="h-4 w-4" />
+              <span>Refresh</span>
+            </button>
+            {pending > 0 && (
+              <Link
+                to="/admin/approvals"
+                className={`inline-flex items-center gap-2 rounded-xl bg-[#ffc93c] px-4 py-2.5 text-sm font-bold text-[#14152e] transition hover:bg-[#ffd666] ${FOCUS}`}
+              >
+                <AlertCircle className="h-4 w-4" />
+                <span>
+                  {pending} {pending === 1 ? 'event needs' : 'events need'} approval
+                </span>
+              </Link>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={fetchAnalytics}
-            className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white text-xs font-semibold flex items-center gap-2 transition"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Refresh</span>
-          </button>
-          {Number(kpi.pending_approvals) > 0 && (
-            <Link
-              to="/admin/approvals"
-              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold shadow flex items-center gap-2 transition"
+        <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-7 border-t border-white/25 pt-6 sm:grid-cols-3 xl:grid-cols-6 xl:gap-x-0">
+          {stats.map(({ label, value, icon: Icon }) => (
+            <div
+              key={label}
+              className="xl:border-l xl:border-white/20 xl:pl-6 xl:first:border-l-0 xl:first:pl-0"
             >
-              <AlertCircle className="w-4 h-4" />
-              <span>{kpi.pending_approvals} Events Awaiting Approval</span>
-            </Link>
-          )}
-        </div>
-      </div>
+              <dt className="flex items-center gap-1.5 text-[13px] text-white/75">
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </dt>
+              <dd className={`${DISPLAY} mt-1 text-4xl font-extrabold leading-none tracking-tight tabular-nums`}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 p-3 rounded-xl bg-rose-950/40 border border-rose-900 text-rose-200 text-xs">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border-l-4 border-rose-400 bg-rose-400/10 px-4 py-3.5 text-sm text-rose-300"
+        >
+          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0" />
           <span>{error} Use Refresh to try again.</span>
         </div>
       )}
 
-      {/* KPI Cards: 6 across only on very wide screens, so labels have room */}
-      <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
-        <StatCard title="Students" value={kpi.total_students} icon={Users} />
-        <StatCard title="Active Clubs" value={kpi.total_clubs} icon={Building} />
-        <StatCard title="Total Events" value={kpi.total_events} icon={Calendar} />
-        <StatCard title="Registrations" value={kpi.total_registrations} icon={Ticket} />
-        <StatCard title="Attendees" value={kpi.total_attendees} icon={CheckCircle} />
-        <StatCard title="Certificates" value={kpi.total_certificates_issued} icon={Award} />
-      </div>
+      {/* Trend + categories */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <section className={`${CARD} flex flex-col xl:col-span-2`}>
+          <SectionHeader title="Registrations by month" subtitle="Confirmed registrations across all clubs" />
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-
-        {/* Chart 1: Monthly Registrations Trend */}
-        <div className={`xl:col-span-2 ${CARD} flex flex-col`}>
-          <SectionHeader icon={TrendingUp} title="Registration Volume Trend" subtitle="Monthly confirmed registrations" />
-
-          <div className="flex-1 min-h-[18rem] overflow-x-auto">
+          <div className="min-h-[18rem] flex-1 overflow-x-auto">
             {monthlyTrend.length === 0 ? (
-              <EmptyState message="No registration trends available yet" />
+              <EmptyState message="No registrations yet. The trend appears once students start booking seats." />
             ) : (
               <div className="h-72 xl:h-full" style={{ minWidth: monthlyTrend.length * 56 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={monthlyTrend} margin={{ top: 10, right: 24, left: 0, bottom: 4 }}>
-                    <defs>
-                      <linearGradient id="regGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#ffffff" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#ffffff" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
                     <XAxis dataKey="month_label" interval={0} {...AXIS_PROPS} />
                     <YAxis width={44} allowDecimals={false} {...AXIS_PROPS} />
                     <Tooltip {...TOOLTIP_PROPS} />
                     <Area
-                      type="monotone" dataKey="total_registrations" name="Registrations"
-                      stroke="#ffffff" strokeWidth={2} fill="url(#regGradient)"
-                      dot={{ r: 3, fill: '#ffffff' }} activeDot={{ r: 5 }}
+                      type="monotone"
+                      dataKey="total_registrations"
+                      name="Registrations"
+                      stroke="#8a8eff"
+                      strokeWidth={2.5}
+                      fill="#6b70ff"
+                      fillOpacity={0.18}
+                      dot={{ r: 3, fill: '#8a8eff', strokeWidth: 0 }}
+                      activeDot={{ r: 5 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Chart 2: Category Breakdown Donut with full legend */}
-        <div className={CARD}>
-          <SectionHeader icon={PieIcon} title="Event Categories" subtitle="Share of events by category" />
+        <section className={CARD}>
+          <SectionHeader
+            title="Events by category"
+            subtitle={categoryTotal > 0 ? `${categoryTotal} ${categoryTotal === 1 ? 'event' : 'events'} in total` : undefined}
+          />
 
           {categoryTotal === 0 ? (
-            <EmptyState message="No events categorized yet" />
+            <EmptyState message="No categorized events yet." />
           ) : (
-            <>
-              <div className="relative h-52 w-full">
-                {/* Centre total sits behind the chart so the tooltip stays on top */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-2xl font-bold text-white">{categoryTotal}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-400">Events</span>
-                </div>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={categories} cx="50%" cy="50%"
-                      innerRadius={62} outerRadius={90}
-                      paddingAngle={categories.filter((c) => c.event_count > 0).length > 1 ? 3 : 0}
-                      dataKey="event_count" nameKey="category_name" stroke="none"
+            <ul className="space-y-4">
+              {categories.map((c, i) => {
+                const pct = Math.round((c.event_count / categoryTotal) * 100);
+                return (
+                  <li key={`${c.category_name}-${i}`}>
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 break-words font-medium text-zinc-200">{c.category_name}</span>
+                      <span className="shrink-0 tabular-nums text-zinc-400">
+                        <span className="font-semibold text-white">{c.event_count}</span> · {pct}%
+                      </span>
+                    </div>
+                    <div
+                      className="mt-1.5 h-2 overflow-hidden rounded-full bg-zinc-800"
+                      role="img"
+                      aria-label={`${c.category_name}: ${pct}% of events`}
                     >
-                      {categories.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<CustomCategoryTooltip total={categoryTotal} />} wrapperStyle={{ zIndex: 50 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-
-              <ul className="space-y-2">
-                {categories.map((c, i) => (
-                  <li key={`${c.category_name}-${i}`} className="flex items-start gap-2 text-xs">
-                    <span className="w-2.5 h-2.5 mt-[3px] rounded-full shrink-0" style={{ backgroundColor: c.fill }} />
-                    <span className="flex-1 min-w-0 break-words text-zinc-300">{c.category_name}</span>
-                    <span className="shrink-0 font-semibold text-white tabular-nums">{c.event_count}</span>
-                    <span className="shrink-0 w-10 text-right text-zinc-400 tabular-nums">
-                      {Math.round((c.event_count / categoryTotal) * 100)}%
-                    </span>
+                      <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: c.color }} />
+                    </div>
                   </li>
-                ))}
-              </ul>
-            </>
+                );
+              })}
+            </ul>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Chart 3: Club Performance Comparison */}
-      <div className={CARD}>
-        <SectionHeader icon={BarChart2} title="Club-Wise Participation Metrics" subtitle="Total registrations vs verified attendance">
+      {/* Club comparison */}
+      <section className={CARD}>
+        <SectionHeader title="Club participation" subtitle="Registrations compared with students who actually attended">
           <div className="flex flex-wrap gap-4">
-            <LegendDot color="#ffffff" label="Registrations" />
-            <LegendDot color="#10b981" label="Attendees (Present)" />
+            <LegendDot color="#6b70ff" label="Registrations" />
+            <LegendDot color="#5fe3a1" label="Attended" />
           </div>
         </SectionHeader>
 
         {clubs.length === 0 ? (
-          <EmptyState message="No club activity recorded yet" />
+          <EmptyState message="No club activity recorded yet." />
         ) : (
           <div className="overflow-x-auto">
             <div className="h-80" style={{ minWidth: clubs.length * 64 }}>
@@ -318,7 +291,8 @@ const AdminDashboard = () => {
                 <BarChart data={clubs} margin={{ top: 10, right: 10, left: 0, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
                   <XAxis
-                    dataKey="club_code" interval={0}
+                    dataKey="club_code"
+                    interval={0}
                     angle={tiltClubLabels ? -35 : 0}
                     textAnchor={tiltClubLabels ? 'end' : 'middle'}
                     height={tiltClubLabels ? 70 : 30}
@@ -326,38 +300,41 @@ const AdminDashboard = () => {
                   />
                   <YAxis width={44} allowDecimals={false} {...AXIS_PROPS} />
                   <Tooltip {...TOOLTIP_PROPS} cursor={{ fill: '#27272a', opacity: 0.5 }} />
-                  <Bar dataKey="registrations_count" fill="#ffffff" radius={[4, 4, 0, 0]} maxBarSize={36} name="Registrations" />
-                  <Bar dataKey="attendees_count" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={36} name="Attendees (Present)" />
+                  <Bar dataKey="registrations_count" fill="#6b70ff" radius={[4, 4, 0, 0]} maxBarSize={36} name="Registrations" />
+                  <Bar dataKey="attendees_count" fill="#5fe3a1" radius={[4, 4, 0, 0]} maxBarSize={36} name="Attended" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Recent System Registrations Feed */}
-      <div className={CARD}>
-        <SectionHeader title="Live System Registration Feed" subtitle="Most recent student sign-ups">
-          <Link to="/admin/students" className="text-xs text-zinc-300 hover:text-white flex items-center gap-1 font-medium">
-            <span>Student Directory</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+      {/* Recent registrations */}
+      <section className={CARD}>
+        <SectionHeader title="Latest registrations" subtitle="The most recent student sign-ups">
+          <Link
+            to="/admin/students"
+            className={`inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-300 transition hover:text-white ${FOCUS}`}
+          >
+            <span>Student directory</span>
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </SectionHeader>
 
         {recent.length === 0 ? (
-          <EmptyState message="No student registrations recorded yet." />
+          <EmptyState message="No student registrations yet." />
         ) : (
           <>
-            {/* Phones and tablets: stacked cards, nothing cut off */}
-            <ul className="lg:hidden space-y-3">
+            {/* Phones and tablets: stacked rows, nothing cut off */}
+            <ul className="divide-y divide-zinc-800 lg:hidden">
               {recent.map((r) => (
-                <li key={r.id} className="p-3 rounded-xl bg-zinc-950/50 border border-zinc-800 text-xs space-y-1.5 break-words">
-                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                <li key={r.id} className="space-y-1 break-words py-3.5 text-sm first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <span className="font-semibold text-white">{r.student_name}</span>
-                    <span className="font-mono text-zinc-400">{r.usn}</span>
+                    <span className="text-[13px] tabular-nums text-zinc-400">{r.usn}</span>
                   </div>
                   <p className="text-zinc-200">{r.event_title}</p>
-                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px] text-zinc-400">
+                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[13px] text-zinc-400">
                     <span>{r.club_name}</span>
                     <span>{formatDate(r.registered_at)}</span>
                   </div>
@@ -365,24 +342,26 @@ const AdminDashboard = () => {
               ))}
             </ul>
 
-            {/* Desktop: full table with wrapping text */}
-            <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            {/* Desktop: full table */}
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400 uppercase text-[10px] tracking-wider">
-                    {['Student Name', 'USN', 'Event', 'Host Club', 'Registered At'].map((h) => (
-                      <th key={h} className="pb-3 pr-4 last:pr-0 font-semibold">{h}</th>
+                  <tr className="border-b border-zinc-800 text-[13px] text-zinc-400">
+                    {['Student', 'Event', 'Club', 'Registered'].map((h) => (
+                      <th key={h} className="pb-3 pr-4 font-semibold last:pr-0">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60">
+                <tbody className="divide-y divide-zinc-800/70">
                   {recent.map((r) => (
-                    <tr key={r.id} className="align-top hover:bg-zinc-800/30 transition">
-                      <td className="py-3 pr-4 font-medium text-white">{r.student_name}</td>
-                      <td className="py-3 pr-4 font-mono text-zinc-400 whitespace-nowrap">{r.usn}</td>
-                      <td className="py-3 pr-4 text-zinc-200 break-words">{r.event_title}</td>
-                      <td className="py-3 pr-4 text-zinc-300">{r.club_name}</td>
-                      <td className="py-3 text-zinc-400 text-[11px]">{formatDate(r.registered_at)}</td>
+                    <tr key={r.id} className="align-top transition hover:bg-white/[0.03]">
+                      <td className="py-3.5 pr-4">
+                        <p className="font-semibold text-white">{r.student_name}</p>
+                        <p className="mt-0.5 text-[13px] tabular-nums text-zinc-400">{r.usn}</p>
+                      </td>
+                      <td className="break-words py-3.5 pr-4 text-zinc-200">{r.event_title}</td>
+                      <td className="py-3.5 pr-4 text-zinc-300">{r.club_name}</td>
+                      <td className="whitespace-nowrap py-3.5 text-[13px] text-zinc-400">{formatDate(r.registered_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -390,8 +369,7 @@ const AdminDashboard = () => {
             </div>
           </>
         )}
-      </div>
-
+      </section>
     </div>
   );
 };

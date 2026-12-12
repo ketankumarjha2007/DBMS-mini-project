@@ -1,13 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { 
-  PlusCircle, QrCode, Calendar, Users, Award, CheckCircle, 
-  ArrowRight, ShieldCheck, AlertCircle, Clock, Eye
-} from 'lucide-react';
+import { PlusCircle, QrCode, Calendar, Users, Award, CheckCircle } from 'lucide-react';
 import api from '../../api/axios';
-import StatCard from '../../components/common/StatCard';
 import { formatDate } from '../../utils/dateUtils';
+
+const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+
+const statusStyle = (status = '') => {
+  const s = status.toLowerCase();
+  if (s === 'registration_open') return { dot: 'bg-emerald-400', text: 'text-emerald-300' };
+  if (s === 'completed') return { dot: 'bg-zinc-500', text: 'text-zinc-400' };
+  if (s === 'cancelled' || s === 'rejected') return { dot: 'bg-rose-400', text: 'text-rose-300' };
+  if (s.includes('pending')) return { dot: 'bg-amber-300', text: 'text-amber-200' };
+  return { dot: 'bg-[#8a8eff]', text: 'text-zinc-300' };
+};
+
+const humanize = (status = '') => {
+  const t = status.replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 const CoordinatorDashboard = () => {
   const { user } = useAuth();
@@ -31,152 +44,169 @@ const CoordinatorDashboard = () => {
     }
   };
 
-  const kpi = data?.kpi || {
-    total_events: 0,
-    total_registrations: 0,
-    total_present: 0,
-    total_certificates: 0,
-    upcoming_events: 0
-  };
+  const kpi = data?.kpi || {};
+  const events = data?.eventsBreakdown || [];
+  const clubNames = (data?.clubs || []).map((c) => c.club_name).join(', ');
+  const firstName = user?.full_name?.trim().split(' ')[0];
+
+  const show = (v) => (loading ? '–' : v ?? 0);
+
+  const stats = [
+    { label: 'Club events', value: show(kpi.total_events), note: loading ? '' : `${kpi.upcoming_events || 0} upcoming`, icon: Calendar },
+    { label: 'Registrations', value: show(kpi.total_registrations), note: 'Enrolled participants', icon: Users },
+    { label: 'Attended', value: show(kpi.total_present), note: 'Checked in at the gate', icon: CheckCircle },
+    { label: 'Certificates', value: show(kpi.total_certificates), note: 'Issued so far', icon: Award },
+  ];
 
   return (
     <div className="space-y-8">
-      
-      {/* Top Header */}
-      <div className="bg-zinc-900 rounded-2xl p-6 sm:p-8 border border-zinc-800 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-800 text-zinc-300 text-[11px] font-semibold uppercase tracking-wider mb-2 border border-zinc-700">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Club Operations</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Welcome, {user?.full_name}!
+      {/* Hero */}
+      <section className="rounded-3xl bg-[#3338e6] px-6 pb-7 pt-7 text-white shadow-[0_40px_80px_-45px_rgba(51,56,230,0.7)] sm:px-9 sm:pt-9">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
+          <div className="min-w-0">
+            <h1 className={`${DISPLAY} break-words text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl`}>
+              {firstName ? `Hi, ${firstName}` : 'Coordinator hub'}
             </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              Coordinating: <span className="text-zinc-200 font-semibold">{data?.clubs?.map(c => c.club_name).join(', ') || 'Campus Club'}</span>
-            </p>
+            {clubNames && (
+              <p className="mt-3 text-sm text-white/75">
+                You're running events for <span className="font-semibold text-white">{clubNames}</span>
+              </p>
+            )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               to="/coordinator/scan"
-              className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold border border-zinc-700 flex items-center gap-2 transition"
+              className={`inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/25 ${FOCUS}`}
             >
-              <QrCode className="w-4 h-4 text-zinc-300" />
-              <span>QR Scanner</span>
+              <QrCode className="h-4 w-4" />
+              <span>Scan passes</span>
             </Link>
             <Link
               to="/coordinator/create-event"
-              className="px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-sm flex items-center gap-2 transition"
+              className={`inline-flex items-center gap-2 rounded-xl bg-[#eceaff] px-4 py-2.5 text-sm font-bold text-[#14152e] transition hover:bg-white ${FOCUS}`}
             >
-              <PlusCircle className="w-4 h-4" />
-              <span>Host New Event</span>
+              <PlusCircle className="h-4 w-4" />
+              <span>Host an event</span>
             </Link>
           </div>
         </div>
-      </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <StatCard
-          title="Club Events"
-          value={kpi.total_events}
-          icon={Calendar}
-          subtitle={`${kpi.upcoming_events || 0} upcoming`}
-        />
-        <StatCard
-          title="Total Registrations"
-          value={kpi.total_registrations}
-          icon={Users}
-          subtitle="Enrolled participants"
-        />
-        <StatCard
-          title="Verified Attendees"
-          value={kpi.total_present}
-          icon={CheckCircle}
-          subtitle="Present at gate"
-        />
-        <StatCard
-          title="Certificates"
-          value={kpi.total_certificates}
-          icon={Award}
-          subtitle="Issued credentials"
-        />
-      </div>
+        <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-7 border-t border-white/25 pt-6 lg:grid-cols-4 lg:gap-x-0">
+          {stats.map(({ label, value, note, icon: Icon }) => (
+            <div key={label} className="lg:border-l lg:border-white/20 lg:pl-7 lg:first:border-l-0 lg:first:pl-0">
+              <dt className="flex items-center gap-1.5 text-[13px] text-white/75">
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </dt>
+              <dd className={`${DISPLAY} mt-1 text-4xl font-extrabold leading-none tracking-tight tabular-nums`}>{value}</dd>
+              <p className="mt-1.5 min-h-[1.25rem] text-xs text-white/65">{note}</p>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-      {/* Club Events Table */}
-      <div className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-zinc-400" />
-            <span>Club Events Management</span>
-          </h2>
-          <span className="text-xs text-zinc-400 font-medium">
-            {data?.eventsBreakdown?.length || 0} total events
-          </span>
+      {/* Events */}
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-7">
+        <div className="mb-5 flex items-baseline justify-between gap-3">
+          <h2 className={`${DISPLAY} text-2xl font-bold tracking-tight text-white`}>Your events</h2>
+          {!loading && (
+            <span className="text-sm text-zinc-400">
+              {events.length} {events.length === 1 ? 'event' : 'events'}
+            </span>
+          )}
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[40rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-zinc-800 text-zinc-400 uppercase text-[10px] tracking-wider">
-                <th className="pb-3 font-semibold">Event Title</th>
-                <th className="pb-3 font-semibold">Date</th>
-                <th className="pb-3 font-semibold">Status</th>
-                <th className="pb-3 font-semibold">Capacity</th>
-                <th className="pb-3 font-semibold">Registered</th>
-                <th className="pb-3 font-semibold">Present</th>
-                <th className="pb-3 font-semibold">Rate</th>
-                <th className="pb-3 font-semibold text-right">Actions</th>
+              <tr className="border-b border-zinc-800 text-[13px] text-zinc-400">
+                <th className="pb-3 pr-4 font-semibold">Event</th>
+                <th className="pb-3 pr-4 font-semibold">Status</th>
+                <th className="pb-3 pr-4 font-semibold">Seats booked</th>
+                <th className="pb-3 pr-4 font-semibold">Attended</th>
+                <th className="pb-3 text-right font-semibold">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {(data?.eventsBreakdown || []).length === 0 && !loading && (
+            <tbody className="divide-y divide-zinc-800/70">
+              {loading &&
+                [0, 1, 2].map((i) => (
+                  <tr key={i}>
+                    <td colSpan={5} className="py-4">
+                      <div className="h-5 animate-pulse rounded-lg bg-zinc-800" />
+                    </td>
+                  </tr>
+                ))}
+
+              {!loading && events.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-zinc-500 text-xs">
-                    <Calendar className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
-                    <p className="font-semibold text-zinc-300">No events organized yet</p>
-                    <p className="text-[11px] text-zinc-500 mt-1">Click "Host New Event" above to create your club's first event proposal.</p>
+                  <td colSpan={5} className="py-14 text-center">
+                    <p className="font-semibold text-white">No events yet</p>
+                    <p className="mx-auto mt-1 max-w-xs text-sm text-zinc-400">
+                      Host your club's first event and it will show up here once you submit it.
+                    </p>
+                    <Link
+                      to="/coordinator/create-event"
+                      className={`mt-4 inline-flex rounded-xl bg-[#eceaff] px-4 py-2.5 text-sm font-bold text-[#14152e] transition hover:bg-white ${FOCUS}`}
+                    >
+                      Host an event
+                    </Link>
                   </td>
                 </tr>
               )}
-              {data?.eventsBreakdown?.map((e) => (
-                <tr key={e.id} className="hover:bg-zinc-800/30 transition">
-                  <td className="py-3 font-medium text-white max-w-[220px] truncate">{e.title}</td>
-                  <td className="py-3 text-zinc-300 font-medium">{formatDate(e.event_date)}</td>
-                  <td className="py-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      e.status === 'completed'
-                        ? 'bg-zinc-800 text-zinc-400'
-                        : e.status === 'registration_open'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : 'bg-zinc-800 text-zinc-300 border border-zinc-700'
-                    }`}>
-                      {e.status}
-                    </span>
-                  </td>
-                  <td className="py-3 text-zinc-300 font-mono">{e.max_capacity}</td>
-                  <td className="py-3 text-zinc-300 font-mono font-semibold">{e.registered}</td>
-                  <td className="py-3 text-emerald-400 font-mono font-semibold">{e.present}</td>
-                  <td className="py-3 text-zinc-300 font-mono">{e.attendance_rate}%</td>
-                  <td className="py-3 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        to={`/coordinator/events/${e.id}/attendees`}
-                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-semibold transition"
-                      >
-                        Manage Roster
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+
+              {!loading &&
+                events.map((e) => {
+                  const cap = Number(e.max_capacity) || 0;
+                  const booked = Number(e.registered) || 0;
+                  const pct = cap > 0 ? Math.min(100, Math.round((booked / cap) * 100)) : 0;
+                  const st = statusStyle(e.status);
+
+                  return (
+                    <tr key={e.id} className="transition hover:bg-white/[0.03]">
+                      <td className="max-w-[16rem] py-4 pr-4">
+                        <p className="truncate font-semibold text-white">{e.title}</p>
+                        <p className="mt-0.5 text-[13px] text-zinc-400">{formatDate(e.event_date)}</p>
+                      </td>
+                      <td className="py-4 pr-4">
+                        <span className={`inline-flex items-center gap-2 text-[13px] font-semibold ${st.text}`}>
+                          <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+                          {humanize(e.status)}
+                        </span>
+                      </td>
+                      <td className="w-44 py-4 pr-4">
+                        <p className="text-[13px] tabular-nums text-zinc-300">
+                          <span className="font-semibold text-white">{booked}</span> of {cap}
+                        </p>
+                        <div
+                          className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-800"
+                          role="img"
+                          aria-label={`${pct}% of seats booked`}
+                        >
+                          <div className="h-full rounded-full bg-[#6b70ff]" style={{ width: `${pct}%` }} />
+                        </div>
+                      </td>
+                      <td className="py-4 pr-4 tabular-nums">
+                        <span className="font-semibold text-emerald-300">{e.present}</span>
+                        <span className="ml-1.5 text-[13px] text-zinc-400">{e.attendance_rate}%</span>
+                      </td>
+                      <td className="py-4 text-right">
+                        <Link
+                          to={`/coordinator/events/${e.id}/attendees`}
+                          className={`inline-flex rounded-lg border border-zinc-700 px-3 py-1.5 text-[13px] font-semibold text-zinc-200 transition hover:border-[#3338e6] hover:bg-[#3338e6] hover:text-white ${FOCUS}`}
+                        >
+                          Manage roster
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>
-      </div>
-
+      </section>
     </div>
   );
 };

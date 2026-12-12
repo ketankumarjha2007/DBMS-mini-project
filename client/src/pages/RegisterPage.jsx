@@ -1,7 +1,47 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Calendar, User, Mail, Lock, Phone, BookOpen, Hash, ArrowRight, ShieldCheck, Users } from 'lucide-react';
+import { AlertCircle, Check, Eye, EyeOff, Loader2 } from 'lucide-react';
+
+// Role colours match the avatar in the navbar.
+const ROLES = {
+  student: {
+    label: 'Student',
+    color: '#8fe0b0',
+    headline: ['Get your', 'campus pass.'],
+    points: ['Book seats for campus events', 'Check in with your own QR pass', 'Keep your attendance records', 'Download verified certificates'],
+  },
+  coordinator: {
+    label: 'Club coordinator',
+    color: '#7cc4ff',
+    headline: ['Run your', 'club’s events.'],
+    points: ['Propose events and track seats', 'Scan QR passes at the door', 'Mark attendance manually if needed', 'Issue certificates in one click'],
+  },
+};
+
+const DEPARTMENTS = [
+  ['Computer Science and Engineering', 'Computer Science & Engineering'],
+  ['Information Science and Engineering', 'Information Science & Engineering'],
+  ['Electronics and Communication', 'Electronics & Communication'],
+  ['Mechanical Engineering', 'Mechanical Engineering'],
+  ['Civil Engineering', 'Civil Engineering'],
+  ['Artificial Intelligence & Machine Learning', 'AI & Machine Learning'],
+];
+
+const display = { fontFamily: "'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif" };
+const inputClass =
+  'w-full min-w-0 rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none focus:ring-2 focus:ring-zinc-950';
+const ring = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2';
+
+const Field = ({ id, label, hint, className = '', children }) => (
+  <div className={className}>
+    <label htmlFor={id} className="mb-1.5 block text-sm font-bold">
+      {label}
+      {hint && <span className="ml-1.5 font-normal text-zinc-500">{hint}</span>}
+    </label>
+    {children}
+  </div>
+);
 
 const RegisterPage = () => {
   const [selectedRole, setSelectedRole] = useState('student');
@@ -13,15 +53,27 @@ const RegisterPage = () => {
     usn: '',
     department: 'Computer Science and Engineering',
     semester: 3,
-    section: 'A'
+    section: 'A',
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { register } = useAuth();
   const navigate = useNavigate();
 
+  const role = ROLES[selectedRole];
+  const isStudent = selectedRole === 'student';
+
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData((data) => ({ ...data, [name]: value }));
+  };
+
+  const fieldProps = (name) => ({ id: name, name, value: formData[name], onChange: handleChange });
+
+  const selectRole = (key) => {
+    setSelectedRole(key);
+    setError('');
   };
 
   const handleSubmit = async (e) => {
@@ -31,246 +83,150 @@ const RegisterPage = () => {
 
     try {
       const payload = {
-        full_name: formData.full_name,
+        full_name: formData.full_name.trim(),
         email: formData.email,
         password: formData.password,
         phone: formData.phone,
-        role: selectedRole
+        role: selectedRole,
       };
 
-      if (selectedRole === 'student') {
-        payload.usn = formData.usn.toUpperCase();
+      if (isStudent) {
+        payload.usn = formData.usn.trim().toUpperCase();
         payload.department = formData.department;
         payload.semester = parseInt(formData.semester, 10);
-        payload.section = formData.section.toUpperCase();
+        payload.section = formData.section.trim().toUpperCase();
       }
 
-      const user = await register(payload);
-
-      if (selectedRole === 'coordinator') navigate('/coordinator');
-      else navigate('/student');
+      await register(payload);
+      navigate(isStudent ? '/student' : '/coordinator');
     } catch (err) {
-      setError(err.message || 'Registration failed.');
+      setError(err.response?.data?.message || err.message || 'Registration failed.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-8 bg-zinc-950">
-      <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-2xl">
-        
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="inline-flex w-11 h-11 rounded-xl bg-zinc-800 border border-zinc-700 items-center justify-center text-white mb-3 shadow-inner">
-            <Calendar className="w-5 h-5 text-zinc-100" />
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight text-white">Create Account</h2>
-          <p className="text-xs text-zinc-400 mt-1">Join the campus event operations platform</p>
-        </div>
+    <div className="min-h-[calc(100vh-4.5rem)] bg-zinc-950 px-4 py-10 text-zinc-100 sm:px-6 lg:px-8 lg:py-16">
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap');`}</style>
 
-        {/* Role Selection Tabs - Student & Coordinator Only */}
-        <div className="mb-6 grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-          <button
-            type="button"
-            onClick={() => setSelectedRole('student')}
-            className={`py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-              selectedRole === 'student'
-                ? 'bg-zinc-800 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Student</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedRole('coordinator')}
-            className={`py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-              selectedRole === 'coordinator'
-                ? 'bg-zinc-800 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Club Coordinator</span>
-          </button>
-        </div>
+      <div className="mx-auto grid max-w-6xl items-start gap-16 lg:grid-cols-[minmax(0,1fr)_34rem]">
+        <section className="hidden lg:sticky lg:top-32 lg:block">
+          <p className="text-6xl font-extrabold leading-[0.95] tracking-tight text-white xl:text-7xl" style={display}>
+            {role.headline[0]}
+            <br />
+            {role.headline[1]}
+          </p>
+          <ul className="mt-10 max-w-sm divide-y divide-zinc-800 border-y border-zinc-800">
+            {role.points.map((point) => (
+              <li key={point} className="flex items-center gap-3 py-4 text-zinc-300">
+                <Check className="h-5 w-5 shrink-0" style={{ color: role.color }} />
+                {point}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        {error && (
-          <div className="mb-5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            
-            {/* Full Name */}
-            <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Full Name</label>
-              <div className="relative">
-                <User className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  required
-                  name="full_name"
-                  value={formData.full_name}
-                  onChange={handleChange}
-                  placeholder="John Doe"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500"
-                />
-              </div>
+        <div className="mx-auto w-full max-w-xl overflow-hidden rounded-3xl bg-zinc-100 text-zinc-950 shadow-2xl shadow-black">
+          <header className="px-6 py-7 transition-colors sm:px-8" style={{ backgroundColor: role.color }}>
+            <h1 className="text-4xl font-extrabold tracking-tight" style={display}>Create account</h1>
+            <div role="group" aria-label="I am a" className="mt-5 grid grid-cols-2 gap-1 rounded-full bg-zinc-950/10 p-1">
+              {Object.entries(ROLES).map(([key, option]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={selectedRole === key}
+                  onClick={() => selectRole(key)}
+                  className={`rounded-full px-2 py-2.5 text-sm font-bold transition-colors ${ring} ${
+                    selectedRole === key ? 'bg-zinc-950 text-white' : 'hover:bg-zinc-950/10'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
+          </header>
 
-            {/* Email */}
-            <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Email Address</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
-                <input
-                  type="email"
-                  required
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  placeholder="john@institution.edu"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500"
-                />
-              </div>
-            </div>
+          <div aria-hidden="true" className="relative border-t-2 border-dashed border-zinc-950/30">
+            <span className="absolute -left-3.5 -top-3.5 h-7 w-7 rounded-full bg-zinc-950" />
+            <span className="absolute -right-3.5 -top-3.5 h-7 w-7 rounded-full bg-zinc-950" />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Password */}
-            <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Password</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
-                <input
-                  type="password"
-                  required
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500"
-                />
-              </div>
-            </div>
+          <div className="px-6 pb-8 pt-8 sm:px-8">
+            <form onSubmit={handleSubmit} className="grid grid-cols-6 gap-4">
+              <Field id="full_name" label="Full name" className="col-span-6">
+                <input {...fieldProps('full_name')} type="text" required autoComplete="name" placeholder="Your name" className={inputClass} />
+              </Field>
 
-            {/* Phone */}
-            <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Phone Number</label>
-              <div className="relative">
-                <Phone className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
-                <input
-                  type="tel"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  placeholder="+91 98765 43210"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500"
-                />
-              </div>
-            </div>
-          </div>
+              <Field id="email" label="Email" className="col-span-6 sm:col-span-3">
+                <input {...fieldProps('email')} type="email" required autoComplete="email" placeholder="you@institution.edu" className={inputClass} />
+              </Field>
 
-          {/* Student-Specific Fields */}
-          {selectedRole === 'student' && (
-            <div className="space-y-4 pt-3 border-t border-zinc-800/80">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* USN */}
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1.5">Student USN</label>
-                  <div className="relative">
-                    <Hash className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      required
-                      name="usn"
-                      value={formData.usn}
-                      onChange={handleChange}
-                      placeholder="1BY23CS001"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 uppercase font-mono"
-                    />
+              <Field id="phone" label="Phone" hint="optional" className="col-span-6 sm:col-span-3">
+                <input {...fieldProps('phone')} type="tel" autoComplete="tel" placeholder="+91 98765 43210" className={inputClass} />
+              </Field>
+
+              <Field id="password" label="Password" className="col-span-6">
+                <div className="relative">
+                  <input {...fieldProps('password')} type={showPassword ? 'text' : 'password'} required autoComplete="new-password" className={`${inputClass} pr-12`} />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((shown) => !shown)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-zinc-500 hover:text-zinc-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+              </Field>
+
+              {isStudent && (
+                <fieldset className="col-span-6 mt-2 border-t border-zinc-300 pt-5">
+                  <legend className="float-left mb-4 w-full text-lg font-bold" style={display}>College details</legend>
+                  <div className="clear-both grid grid-cols-6 gap-4">
+                    <Field id="usn" label="USN" className="col-span-6 sm:col-span-4">
+                      <input {...fieldProps('usn')} type="text" required spellCheck="false" placeholder="1BY23CS001" className={`${inputClass} font-mono uppercase placeholder:normal-case`} />
+                    </Field>
+                    <Field id="section" label="Section" className="col-span-6 sm:col-span-2">
+                      <input {...fieldProps('section')} type="text" maxLength={2} placeholder="A" className={`${inputClass} uppercase`} />
+                    </Field>
+                    <Field id="department" label="Department" className="col-span-6 sm:col-span-4">
+                      <select {...fieldProps('department')} className={inputClass}>
+                        {DEPARTMENTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </Field>
+                    <Field id="semester" label="Semester" className="col-span-6 sm:col-span-2">
+                      <select {...fieldProps('semester')} className={inputClass}>
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => <option key={sem} value={sem}>{sem}</option>)}
+                      </select>
+                    </Field>
                   </div>
+                </fieldset>
+              )}
+
+              {/* Next to the button, so it's visible on this long form. */}
+              {error && (
+                <div role="alert" className="col-span-6 flex gap-3 rounded-xl bg-rose-100 p-4 text-sm font-medium text-rose-800">
+                  <AlertCircle className="h-5 w-5 shrink-0" />
+                  <span>{error}</span>
                 </div>
+              )}
 
-                {/* Semester */}
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1.5">Semester</label>
-                  <select
-                    name="semester"
-                    value={formData.semester}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs focus:outline-none focus:border-zinc-500"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-                      <option key={sem} value={sem}>
-                        Semester {sem}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className={`col-span-6 mt-2 flex items-center justify-center gap-2 rounded-full bg-zinc-950 py-4 text-sm font-bold text-white transition-colors hover:bg-zinc-800 disabled:opacity-60 ${ring}`}
+              >
+                {loading && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}
+                {loading ? 'Creating account…' : 'Create account'}
+              </button>
+            </form>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-zinc-300 mb-1.5">Department</label>
-                  <select
-                    name="department"
-                    value={formData.department}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs focus:outline-none focus:border-zinc-500"
-                  >
-                    <option value="Computer Science and Engineering">Computer Science & Engineering</option>
-                    <option value="Information Science and Engineering">Information Science & Engineering</option>
-                    <option value="Electronics and Communication">Electronics & Communication</option>
-                    <option value="Mechanical Engineering">Mechanical Engineering</option>
-                    <option value="Civil Engineering">Civil Engineering</option>
-                    <option value="Artificial Intelligence & Machine Learning">AI & Machine Learning</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1.5">Section</label>
-                  <input
-                    type="text"
-                    maxLength={2}
-                    name="section"
-                    value={formData.section}
-                    onChange={handleChange}
-                    placeholder="A"
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-xs text-center uppercase focus:outline-none focus:border-zinc-500"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-all disabled:opacity-50 mt-6 shadow-sm"
-          >
-            {loading ? (
-              <span>Creating Account...</span>
-            ) : (
-              <>
-                <span>Complete Registration</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="mt-6 pt-5 border-t border-zinc-800/80 text-center text-xs text-zinc-400">
-          Already have an account?{' '}
-          <Link to="/login" className="text-white hover:underline font-semibold">
-            Sign In
-          </Link>
+            <p className="mt-6 text-center text-sm text-zinc-600">
+              Already have an account?{' '}
+              <Link to="/login" className={`rounded font-bold text-zinc-950 underline underline-offset-4 ${ring}`}>Sign in</Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>

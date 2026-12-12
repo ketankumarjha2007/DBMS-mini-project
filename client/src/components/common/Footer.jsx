@@ -1,25 +1,16 @@
 import React from 'react';
-import { Calendar, Shield } from 'lucide-react';
 
-const Footer = () => {
-  return (
-    <footer className="border-t border-zinc-800 bg-zinc-950 text-zinc-400 text-xs mt-auto py-8 print:hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center text-white">
-              <Calendar className="w-3.5 h-3.5 text-zinc-300" />
-            </div>
-            <span className="text-sm font-bold text-white tracking-tight">campus<span className="text-zinc-400">Events</span></span>
-          </div>
-
-          <p className="text-zinc-500 text-center sm:text-right">
-            Department of Computer Science & Engineering • DBMS Mini Project
-          </p>
-        </div>
-      </div>
-    </footer>
-  );
-};
+const Footer = () => (
+  <footer className="mt-auto border-t border-stone-800 bg-stone-950 py-8 print:hidden">
+    <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-center sm:flex-row sm:items-baseline sm:px-6 sm:text-left lg:px-8">
+      <span className="font-['Fraunces',Georgia,serif] text-lg font-semibold leading-none text-stone-50">
+        Campus<span className="text-[#d8b46a]">Events</span>
+      </span>
+      <p className="text-[13px] text-stone-500 sm:text-right">
+        Department of Computer Science &amp; Engineering · DBMS Mini Project
+      </p>
+    </div>
+  </footer>
+);
 
 export default Footer;

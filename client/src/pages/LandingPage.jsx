@@ -1,373 +1,366 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Calendar, QrCode, Award, ShieldCheck, ArrowRight, 
-  Users, CheckCircle2, MapPin, Database, Sparkles, Building2, ExternalLink
-} from 'lucide-react';
+import { ArrowUpRight, Check, MapPin } from 'lucide-react';
 import api from '../api/axios';
 import { formatFullDate } from '../utils/dateUtils';
 
+// Same order as the events page, so each club keeps its colour across the site.
+const CLUB_COLORS = ['#ffb454', '#7cc4ff', '#ff8fa3', '#8fe0b0', '#c3a6ff', '#f2e27a', '#6fe0e0', '#ff9d73'];
+
+const LIFECYCLE = [
+  { title: 'Propose', text: 'A coordinator drafts the event and picks a venue. Clashing bookings are blocked.' },
+  { title: 'Approve', text: 'The dean or an administrator approves or rejects the proposal.' },
+  { title: 'Register', text: 'Students book a seat and get a unique digital pass. Capacity is capped automatically.' },
+  { title: 'Check in', text: 'Passes are scanned by camera at the door. Duplicate entries are rejected.' },
+  { title: 'Certify', text: 'PDF certificates carry a SHA-256 hash that anyone can verify in the public registry.' },
+];
+
+const ROLES = [
+  {
+    id: 'student',
+    label: 'Students',
+    text: 'Find what’s happening, book your seat and keep every certificate in one place.',
+    points: ['Instant seat booking', 'Digital entry pass with a unique token', 'Attendance records', 'Verified PDF certificates'],
+  },
+  {
+    id: 'coordinator',
+    label: 'Coordinators',
+    text: 'Run your club’s events from the first proposal to the last certificate.',
+    points: ['Event proposals and seat tracking', 'Camera QR scanner', 'Manual attendance fallback', 'One-click certificates'],
+  },
+  {
+    id: 'admin',
+    label: 'Administrators',
+    text: 'Oversee clubs, coordinators, venues and approvals across campus.',
+    points: ['Event approvals and rejections', 'Venue clash prevention', 'Club governance and coordinator appointments', 'Analytics dashboards'],
+  },
+];
+
+const focusRing =
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950';
+const display = { fontFamily: "'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif" };
+const wrap = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8';
+const heading = 'text-3xl font-extrabold tracking-tight text-white sm:text-4xl';
+const textLink = `inline-flex items-center gap-1 rounded text-sm font-semibold text-zinc-300 underline-offset-4 hover:text-white hover:underline ${focusRing}`;
+
+const parseDate = (value) => {
+  if (!value) return null;
+  // A bare YYYY-MM-DD would be read as UTC and can shift by a day.
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+const part = (date, options) => date.toLocaleDateString('en-IN', options);
+const venueOf = (evt) =>
+  [evt.venue_name, evt.building].filter(Boolean).join(', ') || 'Venue to be announced';
+
+const seatsLabel = (evt) => {
+  if (evt.remaining_seats == null) return null;
+  const seats = Number(evt.remaining_seats);
+  if (seats <= 0) return 'Registration full';
+  return `${seats} ${seats === 1 ? 'seat' : 'seats'} left`;
+};
+
+// The hero: the next event, shown as the entry pass you would get for it.
+const Ticket = ({ event, color }) => {
+  const date = parseDate(event.event_date);
+  const notch = 'absolute h-7 w-7 rounded-full bg-zinc-950';
+
+  return (
+    <Link
+      to={`/events/${event.id}`}
+      className={`ticket block overflow-hidden rounded-3xl text-zinc-950 transition-transform duration-300 hover:rotate-0 motion-safe:lg:rotate-2 ${focusRing}`}
+      style={{ backgroundColor: color }}
+    >
+      <div className="p-7 sm:p-8">
+        <div className="flex items-center justify-between gap-3 text-sm font-bold">
+          <span className="truncate">{event.club_name || event.club_code}</span>
+          {event.category_name && (
+            <span className="shrink-0 rounded-full border-2 border-zinc-950 px-3 py-0.5">{event.category_name}</span>
+          )}
+        </div>
+        <h2 className="mt-6 break-words text-3xl font-extrabold leading-none tracking-tight line-clamp-3 sm:text-4xl" style={display}>
+          {event.title}
+        </h2>
+        <p className="mt-4 flex items-start gap-2 text-sm font-medium">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+          {venueOf(event)}
+        </p>
+      </div>
+
+      <div className="relative border-t-2 border-dashed border-zinc-950/40">
+        <span className={`${notch} -left-3.5 -top-3.5`} />
+        <span className={`${notch} -right-3.5 -top-3.5`} />
+        <div className="flex items-end justify-between gap-4 p-7 sm:px-8">
+          {date ? (
+            <time dateTime={event.event_date} title={formatFullDate(event.event_date)} className="flex items-end gap-3">
+              <span className="text-7xl font-extrabold leading-[0.8] tracking-tighter" style={display}>
+                {part(date, { day: '2-digit' })}
+              </span>
+              <span className="text-sm font-bold leading-tight">
+                {part(date, { weekday: 'long' })}
+                <br />
+                {part(date, { month: 'long', year: 'numeric' })}
+              </span>
+            </time>
+          ) : (
+            <span className="font-bold">Date to be announced</span>
+          )}
+          <span className="shrink-0 text-right text-sm font-bold">
+            {seatsLabel(event)}
+            <span className="mt-1 flex items-center justify-end gap-1 underline underline-offset-4">
+              View event <ArrowUpRight className="h-4 w-4" />
+            </span>
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+};
+
+const Notice = ({ title, children }) => (
+  <div className="rounded-3xl border border-dashed border-zinc-700 p-8">
+    <p className="text-2xl font-bold text-white" style={display}>{title}</p>
+    <div className="mt-3 text-sm text-zinc-400">{children}</div>
+  </div>
+);
+
 const LandingPage = () => {
-  const [featuredEvents, setFeaturedEvents] = useState([]);
-  const [clubs, setClubs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState({ status: 'loading', items: [] });
+  const [clubs, setClubs] = useState({ status: 'loading', items: [] });
+  const [role, setRole] = useState(ROLES[0].id);
+
+  const fetchData = useCallback(() => {
+    // Loaded separately, so one failing request doesn't blank the other section.
+    const load = (url, key, setState) => {
+      setState({ status: 'loading', items: [] });
+      api.get(url)
+        .then((res) => {
+          if (!res.data.success) throw new Error(`Could not load ${key}`);
+          setState({ status: 'ready', items: res.data[key] || [] });
+        })
+        .catch((e) => {
+          console.error(e);
+          setState({ status: 'error', items: [] });
+        });
+    };
+    load('/events?upcoming=true&limit=6', 'events', setEvents);
+    load('/clubs', 'clubs', setClubs);
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
-  const fetchData = async () => {
-    try {
-      const [eventsRes, clubsRes] = await Promise.all([
-        api.get('/events?upcoming=true&limit=6'),
-        api.get('/clubs')
-      ]);
+  const sorted = [...events.items].sort(
+    (a, b) => (parseDate(a.event_date) || Infinity) - (parseDate(b.event_date) || Infinity)
+  );
+  const [nextEvent, ...laterEvents] = sorted;
 
-      if (eventsRes.data.success) {
-        setFeaturedEvents(eventsRes.data.events || []);
-      }
-      if (clubsRes.data.success) {
-        setClubs(clubsRes.data.clubs || []);
-      }
-    } catch {
-      // silently handle
-    } finally {
-      setLoading(false);
-    }
+  const colorFor = (evt) => {
+    const index = clubs.items.findIndex(
+      (c) => (evt.club_code && c.club_code === evt.club_code) || c.club_name === evt.club_name
+    );
+    return CLUB_COLORS[Math.max(0, index) % CLUB_COLORS.length];
   };
 
+  const activeRole = ROLES.find((r) => r.id === role);
+
+  const retryButton = (
+    <button type="button" onClick={fetchData} className={`rounded-full bg-white px-5 py-2 font-semibold text-zinc-950 hover:bg-zinc-200 ${focusRing}`}>
+      Try again
+    </button>
+  );
+
   return (
-    <div className="bg-zinc-950 text-zinc-100 min-h-screen">
-      
-      {/* 1. Hero Section */}
-      <section className="relative pt-24 pb-20 px-4 sm:px-6 lg:px-8 border-b border-zinc-800/80">
-        <div className="max-w-5xl mx-auto text-center">
-          
-          {/* Institution Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900 border border-zinc-700/80 text-xs font-medium text-zinc-300 mb-8 shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>Campus Event Operations Platform • BMSIT&M</span>
-          </div>
+    <div className="min-h-screen overflow-x-clip bg-zinc-950 text-zinc-100">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap');
+        @media (prefers-reduced-motion: no-preference) {
+          .ticket { animation: ticket-in .7s cubic-bezier(.2,.8,.2,1) backwards; }
+          @keyframes ticket-in { from { opacity: 0; transform: translateY(2.5rem) rotate(7deg); } }
+        }
+      `}</style>
 
-          {/* Headline */}
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-tight">
-            One Campus. Every Event.<br />
-            <span className="text-zinc-400">One Centralized Platform.</span>
+      <section className={`${wrap} grid items-center gap-14 py-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:py-24`}>
+        <div>
+          <h1 className="text-5xl font-extrabold leading-[0.93] tracking-tight text-white sm:text-7xl xl:text-8xl" style={display}>
+            One campus.
+            <br />
+            Every event.
           </h1>
-
-          {/* Subtitle */}
-          <p className="mt-6 text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            A production-ready relational platform managing student clubs, venue reservations, optical QR attendance check-in, and tamper-evident certificate issuance.
+          <p className="mt-6 max-w-lg text-lg leading-relaxed text-zinc-400">
+            Discover what BMSIT&M clubs are running, book your seat, walk in with a QR pass and take home a verifiable certificate.
           </p>
-
-          {/* Action CTAs */}
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link
-              to="/events"
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-all shadow-sm"
-            >
-              <span>Explore Events & Clubs</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <Link to="/events" className={`rounded-full bg-white px-7 py-3.5 text-center text-sm font-bold text-zinc-950 hover:bg-zinc-200 ${focusRing}`}>
+              Explore events
             </Link>
-            <Link
-              to="/register"
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-semibold text-xs border border-zinc-700/80 flex items-center justify-center gap-2 transition-all"
-            >
-              <span>Create Student Account</span>
+            <Link to="/register" className={`rounded-full border border-zinc-700 px-7 py-3.5 text-center text-sm font-bold text-zinc-200 hover:border-zinc-400 ${focusRing}`}>
+              Create student account
             </Link>
           </div>
         </div>
-      </section>
 
-      {/* 2. Platform Value Props */}
-      <section className="py-20 border-b border-zinc-800/80 bg-zinc-900/30 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Engineered for Academic Excellence</h2>
-            <p className="text-zinc-400 text-xs sm:text-sm mt-2">
-              Replacing fragmented WhatsApp notices and spreadsheets with relational integrity and verified credentials.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
-            <div className="bg-zinc-900 p-6 rounded-2xl border border-zinc-800 shadow-sm">
-              <div className="w-9 h-9 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-200 mb-4">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-white">Centralized Lifecycle</h3>
-              <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
-                Proposal submission, dean approval, venue clash prevention, and automatic capacity capping.
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 p-6 rounded-2xl border border-zinc-800 shadow-sm">
-              <div className="w-9 h-9 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-200 mb-4">
-                <QrCode className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-white">Instant QR Check-In</h3>
-              <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
-                Unique cryptographic pass tokens with anti-duplicate validation and live camera optical scanning.
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 p-6 rounded-2xl border border-zinc-800 shadow-sm">
-              <div className="w-9 h-9 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-200 mb-4">
-                <Award className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-white">Verifiable Certificates</h3>
-              <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
-                Automated high-resolution PDF generation with SHA-256 integrity hashes and public verification registry.
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 p-6 rounded-2xl border border-zinc-800 shadow-sm">
-              <div className="w-9 h-9 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-200 mb-4">
-                <Database className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-white">Relational Rigor</h3>
-              <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
-                Strict 3NF/BCNF normalization, stored procedures with row-locking, active triggers, and material views.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Featured Live Events Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 border-b border-zinc-800/80">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Live On Campus</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Upcoming Events</h2>
-            </div>
-            <Link 
-              to="/events" 
-              className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-white transition-colors"
-            >
-              <span>View All Events</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 animate-pulse h-64" />
-              ))}
-            </div>
-          ) : featuredEvents.length === 0 ? (
-            <div className="p-12 text-center bg-zinc-900 rounded-2xl border border-zinc-800">
-              <Calendar className="w-8 h-8 text-zinc-500 mx-auto mb-3" />
-              <p className="text-sm font-semibold text-zinc-200">No events currently scheduled</p>
-              <p className="text-xs text-zinc-400 mt-1">Check back later or propose an event through a club coordinator.</p>
-            </div>
+        <div className="mx-auto w-full max-w-md lg:max-w-none">
+          {events.status === 'loading' || (events.status === 'ready' && clubs.status === 'loading') ? (
+            <div role="status" aria-label="Loading next event" className="h-96 rounded-3xl bg-zinc-900 motion-safe:animate-pulse" />
+          ) : events.status === 'error' ? (
+            <Notice title="Events didn’t load">
+              <p className="mb-5">Check your connection, then try again.</p>
+              {retryButton}
+            </Notice>
+          ) : nextEvent ? (
+            <Ticket event={nextEvent} color={colorFor(nextEvent)} />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {featuredEvents.map((evt) => (
-                <div 
-                  key={evt.id} 
-                  className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 hover:border-zinc-700 transition-all flex flex-col justify-between shadow-sm"
-                >
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-3">
-                      <span className="font-semibold text-zinc-300 uppercase tracking-wider">{evt.club_code || evt.club_name}</span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 text-[10px] font-medium">
-                        {evt.category_name}
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-white line-clamp-2 hover:text-zinc-300 transition-colors">
-                      <Link to={`/events/${evt.id}`}>{evt.title}</Link>
-                    </h3>
-                    <p className="text-xs text-zinc-400 mt-2 line-clamp-3 leading-relaxed">{evt.description}</p>
-                    
-                    <div className="mt-4 pt-3 border-t border-zinc-800/80 space-y-1.5 text-xs text-zinc-400">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                        <span>{formatFullDate(evt.event_date)}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-zinc-500" />
-                        <span>{evt.venue_name} ({evt.building})</span>
-                      </div>
-                    </div>
-                  </div>
+            <Notice title="Nothing scheduled yet">
+              <p className="mb-5">New events appear here once they are approved.</p>
+              <Link to="/events?when=past" className={textLink}>See past events</Link>
+            </Notice>
+          )}
+        </div>
+      </section>
 
-                  <div className="mt-5 pt-4 border-t border-zinc-800 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-emerald-400">
-                      {evt.remaining_seats > 0 ? `${evt.remaining_seats} seats left` : 'Registration Full'}
+      {laterEvents.length > 0 && (
+        <section className={`${wrap} pb-20`}>
+          <div className="flex items-end justify-between gap-4">
+            <h2 className={heading} style={display}>Also coming up</h2>
+            <Link to="/events" className={textLink}>All events</Link>
+          </div>
+          <ul className="mt-8 divide-y divide-zinc-800 border-y border-zinc-800">
+            {laterEvents.map((evt) => {
+              const date = parseDate(evt.event_date);
+              return (
+                <li key={evt.id}>
+                  <Link to={`/events/${evt.id}`} className={`group grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-5 gap-y-2 py-6 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:gap-x-8 ${focusRing}`}>
+                    <time dateTime={evt.event_date} className="self-start border-t-4 pt-2" style={{ borderColor: colorFor(evt) }}>
+                      <span className="block text-4xl font-extrabold leading-none text-white" style={display}>
+                        {date ? part(date, { day: '2-digit' }) : '–'}
+                      </span>
+                      <span className="mt-1 block text-sm text-zinc-500">{date ? part(date, { month: 'short' }) : 'TBA'}</span>
+                    </time>
+                    <div className="min-w-0">
+                      <h3 className="break-words text-xl font-bold text-white underline-offset-4 group-hover:underline" style={display}>
+                        {evt.title}
+                      </h3>
+                      <p className="mt-1 max-w-2xl text-sm text-zinc-400 line-clamp-2">{evt.description}</p>
+                      <p className="mt-2 flex flex-wrap gap-x-4 text-sm text-zinc-500">
+                        <span className="text-zinc-300">{evt.club_name || evt.club_code}</span>
+                        {evt.category_name && <span>{evt.category_name}</span>}
+                        <span>{venueOf(evt)}</span>
+                      </p>
+                    </div>
+                    <span className="col-start-2 flex items-center gap-4 text-sm font-semibold text-zinc-300 sm:col-start-3">
+                      {seatsLabel(evt)}
+                      <span className="hidden h-10 w-10 place-items-center rounded-full border border-zinc-700 transition-colors group-hover:border-white group-hover:bg-white group-hover:text-zinc-950 sm:grid">
+                        <ArrowUpRight className="h-4 w-4" />
+                      </span>
                     </span>
-                    <Link
-                      to={`/events/${evt.id}`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-[11px] transition-colors"
-                    >
-                      <span>View & Register</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-      {/* 4. Campus Clubs & Student Societies Showcase */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 border-b border-zinc-800/80 bg-zinc-900/20">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">
-                <Building2 className="w-3.5 h-3.5" />
-                <span>Student Organizations</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Campus Clubs & Societies</h2>
-              <p className="text-xs sm:text-sm text-zinc-400 mt-1">Official student-led chapters and technical bodies at BMSIT&M</p>
-            </div>
-            <Link 
-              to="/events" 
-              className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-white transition-colors"
-            >
-              <span>Explore All Clubs</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+      <section className="border-y border-zinc-800 bg-zinc-900/40 py-20">
+        <div className={wrap}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <h2 className={heading} style={display}>Clubs and societies</h2>
+            <Link to="/events?view=clubs" className={textLink}>Full club directory</Link>
           </div>
 
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="bg-zinc-900 rounded-2xl p-6 border border-zinc-800 animate-pulse h-48" />
-              ))}
+          {clubs.status === 'loading' ? (
+            <div role="status" aria-label="Loading clubs" className="mt-8 h-48 rounded-3xl bg-zinc-900 motion-safe:animate-pulse" />
+          ) : clubs.status === 'error' ? (
+            <div className="mt-8">
+              <Notice title="Clubs didn’t load">{retryButton}</Notice>
             </div>
-          ) : clubs.length === 0 ? (
-            <div className="p-12 text-center bg-zinc-900 rounded-2xl border border-zinc-800">
-              <Users className="w-8 h-8 text-zinc-500 mx-auto mb-3" />
-              <p className="text-sm font-semibold text-zinc-200">No clubs currently registered</p>
-              <p className="text-xs text-zinc-400 mt-1">Club coordinators or administrators can register new clubs through their dashboard.</p>
+          ) : clubs.items.length === 0 ? (
+            <div className="mt-8">
+              <Notice title="No clubs registered yet">Coordinators and administrators can add clubs from their dashboard.</Notice>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {clubs.map((c) => (
-                <div 
-                  key={c.id} 
-                  className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 hover:border-zinc-700 transition-all flex flex-col justify-between shadow-sm"
-                >
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] mb-3">
-                      <span className="px-2.5 py-0.5 rounded-md bg-zinc-800 font-mono font-semibold text-zinc-200 border border-zinc-700 text-[10px]">
-                        {c.club_code}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-zinc-800/80 text-zinc-400 text-[10px] font-medium border border-zinc-700/60">
-                        {c.category}
-                      </span>
-                    </div>
-
-                    <h3 className="text-lg font-bold text-white mb-2">{c.club_name}</h3>
-                    <p className="text-xs text-zinc-400 line-clamp-3 leading-relaxed mb-4">{c.description}</p>
-
-                    <div className="pt-3 border-t border-zinc-800 space-y-1 text-xs text-zinc-400">
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-500">Coordinator:</span>
-                        <span className="text-zinc-300 font-medium">{c.lead_coordinator_name || 'Assigned'}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-500">Events Hosted:</span>
-                        <span className="text-zinc-300 font-medium">{c.total_events || 0}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 pt-4 border-t border-zinc-800 flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500 font-mono">Est. {c.established_year || 2022}</span>
-                    <Link
-                      to={`/events?club=${encodeURIComponent(c.club_code || c.club_name)}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white font-semibold text-xs border border-zinc-700 transition-colors"
+            <ul className="mt-10 grid gap-x-12 md:grid-cols-2">
+              {clubs.items.map((c, index) => (
+                <li key={c.id} className="border-t border-zinc-800">
+                  <Link to={`/events?club=${encodeURIComponent(c.club_code || c.club_name)}`} className={`group flex h-full gap-5 py-6 ${focusRing}`}>
+                    <span
+                      aria-hidden="true"
+                      className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl text-base font-extrabold text-zinc-950 transition-transform motion-safe:group-hover:-rotate-6"
+                      style={{ ...display, backgroundColor: CLUB_COLORS[index % CLUB_COLORS.length] }}
                     >
-                      <span>View Events</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  </div>
-                </div>
+                      {(c.club_code || c.club_name || '').slice(0, 5)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xl font-bold text-white underline-offset-4 group-hover:underline" style={display}>
+                        {c.club_name}
+                      </span>
+                      <span className="mt-1 text-sm text-zinc-400 line-clamp-2">{c.description}</span>
+                      <span className="mt-2 flex flex-wrap gap-x-4 text-sm text-zinc-500">
+                        {c.category && <span>{c.category}</span>}
+                        {c.lead_coordinator_name && <span>Led by {c.lead_coordinator_name}</span>}
+                        <span>{c.total_events || 0} {Number(c.total_events) === 1 ? 'event' : 'events'} hosted</span>
+                        {c.established_year && <span>Since {c.established_year}</span>}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </section>
 
-      {/* 5. Three-Role Operational Overview */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-zinc-900/40">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Three Distinct Operational Portals</h2>
-            <p className="text-xs sm:text-sm text-zinc-400 mt-2">Tailored permission levels for every campus stakeholder</p>
+      <section className={`${wrap} py-20`}>
+        <h2 className={heading} style={display}>From idea to certificate</h2>
+        <ol className="ml-4 mt-12 grid lg:ml-0 lg:grid-cols-5">
+          {LIFECYCLE.map((step, index) => (
+            <li key={step.title} className="relative border-l border-zinc-700 pb-10 pl-7 last:pb-0 lg:border-l-0 lg:border-t lg:pb-0 lg:pl-0 lg:pr-6 lg:pt-8">
+              <span className="absolute -left-4 top-0 grid h-8 w-8 place-items-center rounded-full bg-white text-sm font-extrabold text-zinc-950 lg:-top-4 lg:left-0" style={display}>
+                {index + 1}
+              </span>
+              <h3 className="text-xl font-bold text-white" style={display}>{step.title}</h3>
+              <p className="mt-2 max-w-sm text-sm leading-relaxed text-zinc-400">{step.text}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-12 max-w-2xl text-sm text-zinc-500">
+          Under the hood: a 3NF/BCNF schema, stored procedures with row locking, triggers and materialised views.
+        </p>
+      </section>
+
+      <section className="border-t border-zinc-800 py-20">
+        <div className={`${wrap} grid gap-10 lg:grid-cols-2`}>
+          <div>
+            <h2 className={heading} style={display}>Built for everyone on campus</h2>
+            <div role="group" aria-label="Choose your role" className="mt-8 flex flex-wrap gap-2">
+              {ROLES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={role === r.id}
+                  onClick={() => setRole(r.id)}
+                  className={`rounded-full px-5 py-2.5 text-sm font-bold transition-colors ${focusRing} ${
+                    role === r.id ? 'bg-white text-zinc-950' : 'border border-zinc-700 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl bg-zinc-900 border border-zinc-800">
-              <h3 className="text-base font-bold text-white mb-2">Administrators</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed mb-4">
-                Full platform oversight, club governance, coordinator appointments, venue scheduling, and moderation.
-              </p>
-              <ul className="text-xs text-zinc-400 space-y-1.5">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Interactive Recharts Analytics</span>
+          <div aria-live="polite">
+            <p className="text-2xl font-bold leading-snug text-white" style={display}>{activeRole.text}</p>
+            <ul className="mt-6 divide-y divide-zinc-800 border-t border-zinc-800">
+              {activeRole.points.map((point) => (
+                <li key={point} className="flex items-center gap-3 py-3 text-sm text-zinc-300">
+                  <Check className="h-4 w-4 shrink-0 text-white" />
+                  {point}
                 </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Venue Clash Prevention</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Event Approvals & Rejections</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-zinc-900 border border-zinc-800">
-              <h3 className="text-base font-bold text-white mb-2">Club Coordinators</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed mb-4">
-                Draft event proposals, track seat capacity, scan attendee QR codes, and issue digital certificates.
-              </p>
-              <ul className="text-xs text-zinc-400 space-y-1.5">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Optical Camera QR Scanner</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Manual Attendance Fallback</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>One-Click Certificate Generation</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-zinc-900 border border-zinc-800">
-              <h3 className="text-base font-bold text-white mb-2">Students</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed mb-4">
-                Discover campus happenings, claim digital entry passes, view attendance records, and download certificates.
-              </p>
-              <ul className="text-xs text-zinc-400 space-y-1.5">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Instant Event Seat Booking</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Digital Pass Modal with Token</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>Verified PDF Certificate Vault</span>
-                </li>
-              </ul>
-            </div>
+              ))}
+            </ul>
           </div>
         </div>
       </section>

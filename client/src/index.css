@@ -2,67 +2,78 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --page: #0c0a09;
+  --panel: #1b1917;
+  --raised: #24211e;
+  --line: #292524;
+  --line-strong: #44403c;
+  --text: #f5f5f4;
+  --gold: #d8b46a;
+  --gold-light: #e6c67f;
+  color-scheme: dark;
+}
+
 @layer base {
   body {
-    @apply bg-zinc-950 text-zinc-100 antialiased;
+    @apply bg-stone-950 text-stone-100 antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
   }
 }
 
-/* Professional SaaS Card & Panel Utilities (Clean, Solid, No Tacky Gradients) */
+/* Panels and cards */
 .glass-panel {
-  background-color: #121215;
-  border: 1px solid #27272a;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
 }
 
 .glass-card {
-  background-color: #121215;
-  border: 1px solid #27272a;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .glass-card:hover {
-  border-color: #3f3f46;
-  background-color: #18181b;
+  border-color: var(--line-strong);
+  background-color: var(--raised);
 }
 
-/* Custom Minimalist Scrollbar */
+/* Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: var(--page);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 3px;
+  background: var(--line);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: var(--line-strong);
 }
 
-/* Optical QR Scanner Viewfinder & Laser HUD */
+/* QR scanner */
 @keyframes laserSweep {
-  0% {
-    top: 5%;
-    opacity: 0.6;
-  }
-  50% {
-    top: 90%;
-    opacity: 1;
-  }
-  100% {
-    top: 5%;
-    opacity: 0.6;
-  }
+  0%, 100% { top: 5%; opacity: 0.6; }
+  50% { top: 90%; opacity: 1; }
 }
 
 .animate-laser {
   animation: laserSweep 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-laser { animation: none; top: 50%; }
 }
 
 #qr-reader {
@@ -76,7 +87,7 @@
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  border-radius: 1rem !important;
+  border-radius: 0.5rem !important;
 }
 
 #qr-reader img {
@@ -89,60 +100,63 @@
 
 #qr-reader__dashboard {
   background: transparent !important;
-  color: #e4e4e7 !important;
+  color: var(--text) !important;
   padding: 8px !important;
 }
 
 #qr-reader button {
-  background-color: #27272a !important;
-  color: #fafafa !important;
-  border: 1px solid #3f3f46 !important;
+  background-color: var(--gold) !important;
+  color: #1c1608 !important;
+  border: 1px solid var(--gold) !important;
   padding: 8px 16px !important;
-  border-radius: 0.75rem !important;
-  font-size: 12px !important;
+  border-radius: 0.375rem !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition: background-color 0.15s ease !important;
   margin: 4px !important;
 }
 
 #qr-reader button:hover {
-  background-color: #3f3f46 !important;
-  border-color: #52525b !important;
+  background-color: var(--gold-light) !important;
 }
 
 #qr-reader select {
-  background-color: #18181b !important;
-  color: #fafafa !important;
-  border: 1px solid #3f3f46 !important;
+  background-color: var(--panel) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line-strong) !important;
   padding: 6px 12px !important;
-  border-radius: 0.5rem !important;
-  font-size: 12px !important;
+  border-radius: 0.375rem !important;
+  font-size: 13px !important;
+  max-width: 100% !important;
   margin: 4px !important;
 }
 
 #qr-reader a {
-  color: #34d399 !important;
+  color: var(--gold-light) !important;
   font-weight: 500 !important;
   text-decoration: underline !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
 }
 
-/* Print Media Stylesheet for Flawless Academic Credentials */
+/* Print: certificates */
 @media print {
   @page {
     size: A4 portrait;
     margin: 1.2cm;
   }
+
   html, body {
     background-color: #ffffff !important;
-    color: #09090b !important;
+    color: #0c0a09 !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+
   nav, footer {
     display: none !important;
   }
+
   #certificate-print-area {
     margin: 0 auto !important;
     page-break-inside: avoid !important;
