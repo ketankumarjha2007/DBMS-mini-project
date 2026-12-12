@@ -231,7 +231,11 @@ async function generatePDFCertificate({
       // =========================================================================
       // 7. EMBEDDED HIGH-RESOLUTION QR CODE & SECURITY STRIP
       // =========================================================================
-      const verifyUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/verify/${certificateNumber}`;
+      const clientBaseUrl = (
+        process.env.CLIENT_URL ||
+        (process.env.NODE_ENV === 'production' ? 'https://campusevents.vercel.app' : 'http://localhost:5173')
+      ).replace(/\/$/, '');
+      const verifyUrl = `${clientBaseUrl}/verify/${certificateNumber}`;
       const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
         margin: 1,
         width: 140,
