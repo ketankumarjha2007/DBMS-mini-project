@@ -61,7 +61,7 @@ app.get('/api/health', async (req, res) => {
       success: false,
       service: 'campusEvents Backend API',
       status: 'database_unavailable',
-      error: err.message
+      error: err.code || err.message || 'Database connection failed'
     });
   }
 });
