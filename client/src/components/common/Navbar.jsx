@@ -6,7 +6,7 @@ import api from '../../api/axios';
 
 const ROLES = {
   admin: { path: '/admin', label: 'Admin Portal', name: 'Administrator', color: '#ff8fa3' },
-  coordinator: { path: '/coordinator', label: 'Coordinator Hub', name: 'Coordinator', color: '#7cc4ff' },
+  coordinator: { path: '/coordinator', label: 'Coordinator Hub', name: 'Coordinator', color: '#d8b46a' },
   student: { path: '/student', label: 'Student Hub', name: 'Student', color: '#8fe0b0' },
 };
 

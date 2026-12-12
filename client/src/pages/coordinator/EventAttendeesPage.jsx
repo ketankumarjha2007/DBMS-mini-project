@@ -5,8 +5,8 @@ import api from '../../api/axios';
 import { formatFullDate } from '../../utils/dateUtils';
 
 const TICK_COUNT = 40;
-const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
-const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const DISPLAY = "font-['Fraunces',Georgia,'Times_New_Roman',serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d8b46a]';
 
 const humanize = (v = '') => {
   const t = String(v).replace(/_/g, ' ').toLowerCase();
@@ -116,14 +116,14 @@ const EventAttendeesPage = () => {
       </Link>
 
       {/* Header + attendance meter */}
-      <section className="rounded-3xl bg-[#3338e6] px-6 pb-7 pt-7 text-white shadow-[0_40px_80px_-45px_rgba(51,56,230,0.7)] sm:px-9 sm:pt-9">
+      <section className="rounded-3xl border border-stone-800 bg-[#1b1917] px-5 pb-7 pt-7 text-stone-100 shadow-[0_32px_70px_-45px_rgba(216,180,106,0.3)] sm:px-9 sm:pt-9">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
           <div className="min-w-0">
-            <h1 className={`${DISPLAY} break-words text-3xl font-extrabold leading-none tracking-tighter sm:text-5xl`}>
+            <h1 className={`${DISPLAY} break-words text-3xl font-semibold leading-none tracking-tight sm:text-5xl`}>
               {event?.title || (loading ? '' : 'Event roster')}
             </h1>
             {event && (
-              <p className="mt-3 text-sm text-white/75">
+              <p className="mt-3 text-sm text-stone-400">
                 {[event.venue_name, event.event_date ? formatFullDate(event.event_date) : '']
                   .filter(Boolean)
                   .join(' – ')}
@@ -133,7 +133,7 @@ const EventAttendeesPage = () => {
 
           <Link
             to="/coordinator/scan"
-            className={`inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-[#eceaff] px-4 py-2.5 text-sm font-bold text-[#14152e] transition hover:bg-white ${FOCUS}`}
+            className={`inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-[#d8b46a] px-4 py-2.5 text-sm font-bold text-[#1c1608] transition hover:bg-[#e6c67f] ${FOCUS}`}
           >
             <QrCode className="h-4 w-4" />
             <span>Open scanner</span>
@@ -218,7 +218,7 @@ const EventAttendeesPage = () => {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name or USN"
               aria-label="Search roster by name or USN"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-3 text-sm text-white placeholder:text-zinc-600 transition focus:border-[#6b70ff] focus:outline-none focus:ring-2 focus:ring-[#3338e6]/40"
+              className="w-full rounded-xl border border-stone-800 bg-stone-950 py-2.5 pl-10 pr-3 text-sm text-stone-100 placeholder:text-stone-600 transition focus:border-[#d8b46a] focus:outline-none focus:ring-2 focus:ring-[#d8b46a]/30"
             />
           </div>
         </div>
@@ -314,7 +314,7 @@ const EventAttendeesPage = () => {
                               type="button"
                               onClick={() => handleGenerateCertificate(a.registration_id, a.student_name)}
                               disabled={actionLoading}
-                              className={`${actionBtn} bg-[#eceaff] font-bold text-[#14152e] hover:bg-white`}
+                              className={`${actionBtn} bg-[#d8b46a] font-bold text-[#1c1608] hover:bg-[#e6c67f]`}
                             >
                               Issue certificate
                             </button>

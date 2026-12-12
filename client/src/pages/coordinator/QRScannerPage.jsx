@@ -8,10 +8,10 @@ import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { formatDate } from '../../utils/dateUtils';
 
-const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
-const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const DISPLAY = "font-['Fraunces',Georgia,'Times_New_Roman',serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d8b46a]';
 const FIELD =
-  'w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 transition focus:border-[#6b70ff] focus:outline-none focus:ring-2 focus:ring-[#3338e6]/40';
+  'w-full rounded-xl border border-stone-800 bg-stone-900 px-3.5 py-2.5 text-sm text-stone-100 placeholder:text-stone-600 transition focus:border-[#d8b46a] focus:outline-none focus:ring-2 focus:ring-[#d8b46a]/30';
 
 const QRScannerPage = () => {
   const [events, setEvents] = useState([]);
@@ -294,17 +294,17 @@ const QRScannerPage = () => {
       {/* Scan result: big and legible at arm's length */}
       <div role="status" aria-live="polite">
         {result && (
-          <div className="flex flex-col justify-between gap-3 rounded-2xl bg-[#5fe3a1] p-5 text-[#14152e] sm:flex-row sm:items-center sm:p-6">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl bg-[#5fe3a1] p-5 text-[#1c1608] sm:flex-row sm:items-center sm:p-6">
             <div className="flex items-start gap-3.5">
               <CheckCircle2 className="mt-1 h-7 w-7 shrink-0" />
               <div className="min-w-0">
                 <p className="text-sm font-bold">Checked in</p>
-                <p className={`${DISPLAY} break-words text-3xl font-extrabold leading-tight tracking-tight`}>
+                <p className={`${DISPLAY} break-words text-3xl font-semibold leading-tight tracking-tight`}>
                   {result.studentName}
                 </p>
                 <p className="mt-0.5 text-sm font-semibold tabular-nums">{result.studentUsn}</p>
                 {result.certificateGenerated && (
-                  <p className="mt-2 inline-block rounded-full bg-[#14152e]/10 px-3 py-1 text-[13px] font-semibold">
+                  <p className="mt-2 inline-block rounded-full bg-[#1c1608]/10 px-3 py-1 text-[13px] font-semibold">
                     Certificate issued
                   </p>
                 )}
@@ -315,11 +315,11 @@ const QRScannerPage = () => {
         )}
 
         {error && (
-          <div className="flex items-start gap-3.5 rounded-2xl bg-[#ff6f86] p-5 text-[#14152e] sm:p-6">
+          <div className="flex items-start gap-3.5 rounded-2xl bg-[#ff6f86] p-5 text-[#1c1608] sm:p-6">
             <AlertCircle className="mt-1 h-7 w-7 shrink-0" />
             <div>
               <p className="text-sm font-bold">Check-in rejected</p>
-              <p className={`${DISPLAY} text-2xl font-extrabold leading-tight tracking-tight`}>{error}</p>
+              <p className={`${DISPLAY} text-2xl font-semibold leading-tight tracking-tight`}>{error}</p>
             </div>
           </div>
         )}
@@ -331,7 +331,7 @@ const QRScannerPage = () => {
         <section className="flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className={`${DISPLAY} flex items-center gap-2 text-lg font-bold tracking-tight text-white`}>
-              <Camera className="h-4 w-4 text-[#8a8eff]" />
+              <Camera className="h-4 w-4 text-[#d8b46a]" />
               Camera
             </h2>
             {cameraActive && (
@@ -372,7 +372,7 @@ const QRScannerPage = () => {
                     type="button"
                     disabled={cameraLoading}
                     onClick={() => startCamera(selectedCameraId)}
-                    className={`flex w-full items-center justify-center gap-2 rounded-xl bg-[#3338e6] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#4a4fff] active:translate-y-px disabled:opacity-60 ${FOCUS}`}
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl bg-[#d8b46a] px-4 py-3 text-sm font-bold text-[#1c1608] transition hover:bg-[#e6c67f] active:translate-y-px disabled:opacity-60 ${FOCUS}`}
                   >
                     {cameraLoading ? (
                       <>
@@ -459,7 +459,7 @@ const QRScannerPage = () => {
         <section className="flex flex-col justify-between gap-6 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
           <div>
             <h2 className={`${DISPLAY} mb-1 flex items-center gap-2 text-lg font-bold tracking-tight text-white`}>
-              <Hash className="h-4 w-4 text-[#8a8eff]" />
+              <Hash className="h-4 w-4 text-[#d8b46a]" />
               Enter a token
             </h2>
             <p className="mb-4 text-[13px] leading-relaxed text-zinc-400">
@@ -480,7 +480,7 @@ const QRScannerPage = () => {
               <button
                 type="submit"
                 disabled={loading || !tokenInput.trim() || !selectedEventId}
-                className={`w-full rounded-xl bg-[#eceaff] px-4 py-3 text-sm font-bold text-[#14152e] transition hover:bg-white active:translate-y-px disabled:opacity-50 ${FOCUS}`}
+                className={`w-full rounded-xl bg-[#d8b46a] px-4 py-3 text-sm font-bold text-[#1c1608] transition hover:bg-[#e6c67f] active:translate-y-px disabled:opacity-50 ${FOCUS}`}
               >
                 {loading ? 'Checking…' : 'Check in'}
               </button>

@@ -19,6 +19,7 @@ const studentsRoutes = require('./routes/students');
 const analyticsRoutes = require('./routes/analytics');
 const notificationsRoutes = require('./routes/notifications');
 const categoriesRoutes = require('./routes/categories');
+const paymentsRoutes = require('./routes/payments');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -77,6 +78,7 @@ app.use('/api/students', studentsRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/categories', categoriesRoutes);
+app.use('/api/payments', paymentsRoutes);
 
 // 404 Route Handler
 app.use('/api/*', (req, res) => {

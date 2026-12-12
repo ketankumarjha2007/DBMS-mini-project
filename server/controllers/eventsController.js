@@ -143,18 +143,113 @@ const getEventById = async (req, res, next) => {
       }
     }
 
+    let canManage = false;
+    if (req.user) {
+      if (req.user.role === 'admin') {
+        canManage = true;
+      } else if (req.user.role === 'coordinator' && Array.isArray(req.user.coordinatedClubs)) {
+        canManage = req.user.coordinatedClubs.includes(event.club_id);
+      }
+    }
+
     return res.status(200).json({
       success: true,
       event: {
         ...event,
         isUserRegistered,
-        userRegistration
+        userRegistration,
+        can_manage: canManage
       }
     });
   } catch (error) {
     next(error);
   }
 };
+
+// Shared validation for createEvent and updateEvent
+async function validateEventPayload({
+  title,
+  description,
+  venue_id,
+  event_date,
+  start_time,
+  end_time,
+  registration_deadline,
+  max_capacity,
+  registration_fee,
+  isCreate = false
+}) {
+  if (isCreate && (!title || !String(title).trim() || !description || !String(description).trim())) {
+    return { status: 400, message: 'Event title and description are required.' };
+  }
+
+  if (event_date) {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const dateStr = String(event_date).slice(0, 10);
+
+    if (isCreate && dateStr < todayStr) {
+      return { status: 400, message: 'Event date cannot be in the past.' };
+    }
+
+    if (isCreate && dateStr === todayStr && start_time) {
+      const startDt = new Date(`${dateStr}T${String(start_time).slice(0, 5)}:00`);
+      if (!Number.isNaN(startDt.getTime()) && startDt < now) {
+        return { status: 400, message: 'Event start time cannot be in the past.' };
+      }
+    }
+  }
+
+  if (start_time && end_time && String(end_time).slice(0, 5) <= String(start_time).slice(0, 5)) {
+    return { status: 400, message: 'End time must be after start time.' };
+  }
+
+  if (registration_fee !== undefined && registration_fee !== null && Number(registration_fee) < 0) {
+    return { status: 400, message: 'Registration fee cannot be negative.' };
+  }
+
+  if (max_capacity !== undefined && max_capacity !== null) {
+    const cap = parseInt(max_capacity, 10);
+    if (!Number.isFinite(cap) || cap < 1) {
+      return { status: 400, message: 'Maximum capacity must be at least 1.' };
+    }
+
+    if (venue_id) {
+      const [venues] = await pool.query(
+        'SELECT id, venue_name, capacity, is_available FROM venues WHERE id = ?',
+        [venue_id]
+      );
+      if (venues.length === 0) {
+        return { status: 404, message: 'Selected venue does not exist.' };
+      }
+      if (!venues[0].is_available) {
+        return { status: 400, message: `Selected venue "${venues[0].venue_name}" is currently unavailable.` };
+      }
+      if (cap > Number(venues[0].capacity)) {
+        return {
+          status: 400,
+          message: `Event capacity (${cap}) cannot exceed ${venues[0].venue_name}'s maximum capacity of ${venues[0].capacity} seats.`
+        };
+      }
+    }
+  }
+
+  if (registration_deadline && event_date && end_time) {
+    const deadlineDt = new Date(registration_deadline);
+    const eventEndDt = new Date(`${String(event_date).slice(0, 10)}T${String(end_time).slice(0, 5)}:00`);
+    if (Number.isNaN(deadlineDt.getTime())) {
+      return { status: 400, message: 'Invalid registration deadline.' };
+    }
+    if (isCreate && deadlineDt < new Date()) {
+      return { status: 400, message: 'Registration deadline cannot be in the past.' };
+    }
+    if (!Number.isNaN(eventEndDt.getTime()) && deadlineDt > eventEndDt) {
+      return { status: 400, message: 'Registration deadline cannot be after the event ends.' };
+    }
+  }
+
+  return null;
+}
 
 // POST /api/events (Create Event)
 const createEvent = async (req, res, next) => {
@@ -188,6 +283,22 @@ const createEvent = async (req, res, next) => {
       }
     }
 
+    const validationErr = await validateEventPayload({
+      title,
+      description,
+      venue_id,
+      event_date,
+      start_time,
+      end_time,
+      registration_deadline,
+      max_capacity,
+      registration_fee,
+      isCreate: true
+    });
+    if (validationErr) {
+      return res.status(validationErr.status).json({ success: false, message: validationErr.message });
+    }
+
     // Default status: Admin creates approved immediately, Coordinator creates pending approval
     const initialApproval = req.user.role === 'admin' ? 'approved' : 'pending';
     const initialStatus = req.user.role === 'admin' ? 'registration_open' : 'draft';
@@ -200,8 +311,8 @@ const createEvent = async (req, res, next) => {
         approval_status, status, created_by
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        title,
-        description,
+        title.trim(),
+        description.trim(),
         club_id,
         category_id,
         venue_id,
@@ -209,7 +320,7 @@ const createEvent = async (req, res, next) => {
         start_time,
         end_time,
         registration_deadline,
-        max_capacity,
+        parseInt(max_capacity, 10),
         registration_fee || 0.00,
         banner_url || null,
         initialApproval,
@@ -226,9 +337,36 @@ const createEvent = async (req, res, next) => {
       eventId: result.insertId
     });
   } catch (error) {
+    if (error.sqlState === '45000') {
+      return res.status(409).json({ success: false, message: error.message });
+    }
     next(error);
   }
 };
+
+// Helper: verify admin or owning club coordinator
+async function verifyEventOwnership(eventId, user) {
+  const [events] = await pool.query(
+    'SELECT id, title, club_id, venue_id, event_date, start_time, end_time, max_capacity, status FROM events WHERE id = ?',
+    [eventId]
+  );
+  if (events.length === 0) {
+    return { ok: false, status: 404, message: 'Event not found.' };
+  }
+
+  const event = events[0];
+  if (user.role !== 'admin') {
+    const [mapping] = await pool.query(
+      'SELECT id FROM club_coordinators WHERE club_id = ? AND user_id = ?',
+      [event.club_id, user.id]
+    );
+    if (mapping.length === 0) {
+      return { ok: false, status: 403, message: 'Unauthorized: Only an admin or the hosting club coordinator can manage this event.' };
+    }
+  }
+
+  return { ok: true, event };
+}
 
 // PUT /api/events/:id
 const updateEvent = async (req, res, next) => {
@@ -249,18 +387,68 @@ const updateEvent = async (req, res, next) => {
       status
     } = req.body;
 
-    // Check ownership if coordinator
-    if (req.user.role === 'coordinator') {
-      const [existing] = await pool.query('SELECT club_id FROM events WHERE id = ?', [id]);
-      if (existing.length === 0) {
-        return res.status(404).json({ success: false, message: 'Event not found.' });
-      }
-      const [mapping] = await pool.query(
+    const authCheck = await verifyEventOwnership(id, req.user);
+    if (!authCheck.ok) {
+      return res.status(authCheck.status).json({ success: false, message: authCheck.message });
+    }
+
+    // If coordinator tries to reassign club_id, verify they also coordinate the target club
+    if (req.user.role === 'coordinator' && club_id && Number(club_id) !== authCheck.event.club_id) {
+      const [targetMapping] = await pool.query(
         'SELECT id FROM club_coordinators WHERE club_id = ? AND user_id = ?',
-        [existing[0].club_id, req.user.id]
+        [club_id, req.user.id]
       );
-      if (mapping.length === 0) {
-        return res.status(403).json({ success: false, message: 'Unauthorized to update this event.' });
+      if (targetMapping.length === 0) {
+        return res.status(403).json({
+          success: false,
+          message: 'You are not authorized to move this event to another club.'
+        });
+      }
+    }
+
+    // Validate venue capacity, time ordering, and fee
+    const effectiveVenue = venue_id ?? authCheck.event.venue_id;
+    const effectiveDate = event_date ?? authCheck.event.event_date;
+    const effectiveStart = start_time || authCheck.event.start_time;
+    const effectiveEnd = end_time || authCheck.event.end_time;
+    const effectiveCap = max_capacity !== undefined && max_capacity !== null
+      ? max_capacity
+      : authCheck.event.max_capacity;
+
+    const validationErr = await validateEventPayload({
+      venue_id: effectiveVenue,
+      event_date: effectiveDate,
+      start_time: effectiveStart,
+      end_time: effectiveEnd,
+      registration_deadline,
+      max_capacity: effectiveCap,
+      registration_fee,
+      isCreate: false
+    });
+    if (validationErr) {
+      return res.status(validationErr.status).json({ success: false, message: validationErr.message });
+    }
+
+    // Capacity cannot go below the number already booked
+    if (max_capacity !== undefined && max_capacity !== null) {
+      const parsedCap = parseInt(max_capacity, 10);
+      if (!Number.isFinite(parsedCap) || parsedCap < 1) {
+        return res.status(400).json({
+          success: false,
+          message: 'Maximum capacity must be at least 1.'
+        });
+      }
+
+      const [bookedRows] = await pool.query(
+        "SELECT COUNT(*) AS booked_count FROM registrations WHERE event_id = ? AND status = 'confirmed'",
+        [id]
+      );
+      const bookedCount = Number(bookedRows[0].booked_count || 0);
+      if (parsedCap < bookedCount) {
+        return res.status(400).json({
+          success: false,
+          message: `Capacity cannot be lower than the ${bookedCount} ${bookedCount === 1 ? 'seat' : 'seats'} already booked.`
+        });
       }
     }
 
@@ -280,15 +468,62 @@ const updateEvent = async (req, res, next) => {
         status = COALESCE(?, status)
       WHERE id = ?`,
       [
-        title, description, club_id, category_id, venue_id,
-        event_date, start_time, end_time, registration_deadline,
-        max_capacity, registration_fee, status, id
+        title ?? null,
+        description ?? null,
+        club_id ?? null,
+        category_id ?? null,
+        venue_id ?? null,
+        event_date ?? null,
+        start_time ?? null,
+        end_time ?? null,
+        registration_deadline ?? null,
+        max_capacity ?? null,
+        registration_fee ?? null,
+        status ?? null,
+        id
       ]
     );
 
     return res.status(200).json({
       success: true,
       message: 'Event updated successfully.'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// PATCH /api/events/:id/cancel
+const cancelEvent = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const authCheck = await verifyEventOwnership(id, req.user);
+    if (!authCheck.ok) {
+      return res.status(authCheck.status).json({ success: false, message: authCheck.message });
+    }
+
+    if (authCheck.event.status === 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: 'This event is already cancelled.'
+      });
+    }
+
+    await pool.query(
+      `UPDATE events SET status = 'cancelled' WHERE id = ?`,
+      [id]
+    );
+
+    await pool.query(
+      `INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details)
+       VALUES (?, 'EVENT_CANCELLED', 'event', ?, ?)`,
+      [req.user.id, id, `Event "${authCheck.event.title}" cancelled (records preserved).`]
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `Event "${authCheck.event.title}" has been cancelled. All existing records have been preserved.`
     });
   } catch (error) {
     next(error);
@@ -380,12 +615,19 @@ const deleteEvent = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    // Check if event has registrations
+    const authCheck = await verifyEventOwnership(id, req.user);
+    if (!authCheck.ok) {
+      return res.status(authCheck.status).json({ success: false, message: authCheck.message });
+    }
+
+    // Block deletion if any registrations or payments exist
     const [regs] = await pool.query('SELECT COUNT(*) AS count FROM registrations WHERE event_id = ?', [id]);
-    if (regs[0].count > 0 && req.user.role !== 'admin') {
+    const [pays] = await pool.query('SELECT COUNT(*) AS count FROM payments WHERE event_id = ?', [id]);
+
+    if (regs[0].count > 0 || pays[0].count > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Cannot delete event with existing registrations. Mark it as cancelled instead.'
+        message: 'Cannot delete an event with existing registrations or payments. Cancel the event instead.'
       });
     }
 
@@ -393,7 +635,7 @@ const deleteEvent = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Event deleted successfully.'
+      message: `Event "${authCheck.event.title}" deleted permanently.`
     });
   } catch (error) {
     next(error);
@@ -405,6 +647,7 @@ module.exports = {
   getEventById,
   createEvent,
   updateEvent,
+  cancelEvent,
   approveEvent,
   rejectEvent,
   deleteEvent

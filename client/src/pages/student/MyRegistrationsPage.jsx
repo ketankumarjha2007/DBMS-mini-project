@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Ticket, QrCode, Calendar, MapPin, Award, XCircle, Search, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Ticket, QrCode, Calendar, MapPin, Award, Ban, Search, CheckCircle2 } from 'lucide-react';
 import api from '../../api/axios';
 import QRPassModal from '../../components/common/QRPassModal';
 import { formatDate, formatTimeRange } from '../../utils/dateUtils';
+
+const SERIF = "font-['Fraunces',Georgia,'Times_New_Roman',serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d8b46a]';
 
 const MyRegistrationsPage = () => {
   const [registrations, setRegistrations] = useState([]);
@@ -44,118 +47,180 @@ const MyRegistrationsPage = () => {
     }
   };
 
-  const filtered = registrations.filter(r => 
+  const filtered = registrations.filter((r) =>
     r.event_title.toLowerCase().includes(search.toLowerCase()) ||
     r.club_name.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <div className="space-y-6">
-      
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">My Event Registrations</h1>
-          <p className="text-xs text-zinc-400 mt-1">Manage your active event passes, QR check-in tokens, and participation records</p>
+          <h1 className={`${SERIF} text-2xl font-semibold tracking-tight text-stone-50 sm:text-3xl`}>
+            My Event Registrations
+          </h1>
+          <p className="mt-1 text-xs text-stone-400">
+            Manage your active event passes, QR check-in tokens, and participation records
+          </p>
         </div>
 
         {/* Search */}
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-stone-500" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search passes..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+            className="w-full rounded-xl border border-stone-800 bg-[#1b1917] py-2 pl-9 pr-3 text-xs text-stone-100 placeholder:text-stone-600 focus:border-[#d8b46a] focus:outline-none"
           />
         </div>
       </div>
 
       {msg && (
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs text-emerald-400">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{msg}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="p-12 text-center text-zinc-500 text-xs">Loading passes...</div>
+        <div className="p-12 text-center text-xs text-stone-500">Loading passes...</div>
       ) : filtered.length === 0 ? (
-        <div className="p-12 text-center bg-zinc-900 rounded-2xl border border-zinc-800 text-xs text-zinc-400 space-y-3">
-          <Ticket className="w-8 h-8 text-zinc-600 mx-auto" />
-          <p className="text-sm font-semibold text-zinc-300">No event registrations found</p>
-          <Link to="/events" className="inline-block px-4 py-2 rounded-xl bg-white text-zinc-950 font-semibold text-xs hover:bg-zinc-200 transition">
+        <div className="space-y-3 rounded-2xl border border-stone-800 bg-[#1b1917] p-12 text-center text-xs text-stone-400">
+          <Ticket className="mx-auto h-8 w-8 text-stone-600" />
+          <p className="text-sm font-semibold text-stone-300">No event registrations found</p>
+          <Link
+            to="/events"
+            className={`inline-block rounded-xl bg-[#d8b46a] px-4 py-2 text-xs font-bold text-[#1c1608] transition hover:bg-[#e6c67f] ${FOCUS}`}
+          >
             Explore Events
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filtered.map(r => {
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {filtered.map((r) => {
             const isPast = new Date(r.event_date) < new Date();
+            const isEventCancelled = r.event_status === 'cancelled';
+
             return (
-              <div key={r.registration_id} className="bg-zinc-900 rounded-2xl p-5 border border-zinc-800 flex flex-col justify-between space-y-4 shadow-sm">
+              <div
+                key={r.registration_id}
+                className={`flex flex-col justify-between space-y-4 rounded-2xl border bg-[#1b1917] p-5 shadow-sm ${
+                  isEventCancelled ? 'border-rose-500/30 opacity-85' : 'border-stone-800'
+                }`}
+              >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-300 border border-zinc-700">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded border border-[#d8b46a]/30 bg-[#d8b46a]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#e6c67f]">
                       {r.club_name}
                     </span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      r.attendance_status === 'PRESENT'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : r.attendance_status === 'ABSENT'
-                        ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                        : 'bg-zinc-800 text-zinc-300 border border-zinc-700'
-                    }`}>
-                      {r.attendance_status === 'PRESENT' ? '✓ Verified Present' : r.attendance_status === 'ABSENT' ? '✗ Absent' : 'Entry Pass Active'}
-                    </span>
+
+                    {isEventCancelled ? (
+                      <span className="rounded border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+                        Event Cancelled
+                      </span>
+                    ) : (
+                      <span
+                        className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
+                          r.attendance_status === 'PRESENT'
+                            ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                            : r.attendance_status === 'ABSENT'
+                              ? 'border-rose-500/20 bg-rose-500/10 text-rose-400'
+                              : 'border-stone-700 bg-stone-800 text-stone-300'
+                        }`}
+                      >
+                        {r.attendance_status === 'PRESENT'
+                          ? '✓ Verified Present'
+                          : r.attendance_status === 'ABSENT'
+                            ? '✗ Absent'
+                            : 'Entry Pass Active'}
+                      </span>
+                    )}
                   </div>
 
-                  <Link to={`/events/${r.event_id}`} className="text-base font-bold text-white hover:text-zinc-300 transition line-clamp-1">
-                    {r.event_title}
-                  </Link>
+                  {isEventCancelled ? (
+                    <p className={`${SERIF} line-clamp-1 text-base font-semibold text-stone-300 line-through`}>
+                      {r.event_title}
+                    </p>
+                  ) : (
+                    <Link
+                      to={`/events/${r.event_id}`}
+                      className={`${SERIF} line-clamp-1 text-base font-semibold text-stone-50 transition hover:text-[#d8b46a]`}
+                    >
+                      {r.event_title}
+                    </Link>
+                  )}
 
-                  <div className="mt-3 space-y-1.5 text-xs text-zinc-400">
+                  <div className="mt-3 space-y-1.5 text-xs text-stone-400">
                     <p className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>{formatDate(r.event_date)} • {formatTimeRange(r.start_time, r.end_time)}</span>
+                      <Calendar className="h-3.5 w-3.5 text-[#d8b46a]" />
+                      <span>
+                        {formatDate(r.event_date)} • {formatTimeRange(r.start_time, r.end_time)}
+                      </span>
                     </p>
                     <p className="flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-zinc-500" />
-                      <span className="truncate">{r.venue_name} ({r.building})</span>
+                      <MapPin className="h-3.5 w-3.5 text-[#d8b46a]" />
+                      <span className="truncate">
+                        {r.venue_name} ({r.building})
+                      </span>
                     </p>
                   </div>
+
+                  {isEventCancelled && (
+                    <p className="mt-3 rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-300">
+                      This event was cancelled by the organiser. Entry pass access is disabled.
+                    </p>
+                  )}
                 </div>
 
-                <div className="pt-3 border-t border-zinc-800 flex items-center justify-between gap-2">
-                  <button
-                    onClick={() => {
-                      setSelectedPass(r);
-                      setShowModal(true);
-                    }}
-                    className="flex-1 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    <span>View Entry QR</span>
-                  </button>
-
-                  {!isPast && r.registration_status === 'confirmed' && r.attendance_status !== 'PRESENT' && !r.certificate_id && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-800 pt-3">
+                  {isEventCancelled ? (
                     <button
-                      onClick={() => handleCancel(r.registration_id, r.event_title)}
-                      className="px-3 py-2 rounded-xl border border-zinc-700 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 text-xs font-semibold transition"
-                      title="Cancel Seat"
+                      type="button"
+                      disabled
+                      className="flex flex-1 cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-stone-800 bg-stone-900 py-2 text-xs font-semibold text-stone-500"
                     >
-                      Cancel
+                      <Ban className="h-3.5 w-3.5" />
+                      <span>Pass Disabled</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPass(r);
+                        setShowModal(true);
+                      }}
+                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#d8b46a] py-2 text-xs font-bold text-[#1c1608] transition hover:bg-[#e6c67f] ${FOCUS}`}
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      <span>View Entry QR</span>
                     </button>
                   )}
 
-                  {r.attendance_status === 'PRESENT' && (
+                  {!isEventCancelled &&
+                    !isPast &&
+                    r.registration_status === 'confirmed' &&
+                    r.attendance_status !== 'PRESENT' &&
+                    !r.certificate_id && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancel(r.registration_id, r.event_title)}
+                        className="rounded-xl border border-stone-700 px-3 py-2 text-xs font-semibold text-stone-400 transition hover:bg-stone-800 hover:text-rose-400"
+                        title="Cancel Seat"
+                      >
+                        Cancel
+                      </button>
+                    )}
+
+                  {!isEventCancelled && r.attendance_status === 'PRESENT' && (
                     <Link
                       to="/student/certificates"
-                      className="px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 text-xs font-semibold flex items-center gap-1.5 transition"
+                      className="flex items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/20"
                       title="Download Verified Participation Certificate"
                     >
-                      <Award className="w-3.5 h-3.5 text-emerald-400" />
+                      <Award className="h-3.5 w-3.5 text-emerald-400" />
                       <span>Certificate Ready</span>
                     </Link>
                   )}

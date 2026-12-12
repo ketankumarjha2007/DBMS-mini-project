@@ -23,6 +23,7 @@ import MyCertificatesPage from './pages/student/MyCertificatesPage';
 // Coordinator Pages
 import CoordinatorDashboard from './pages/coordinator/CoordinatorDashboard';
 import CreateEventPage from './pages/coordinator/CreateEventPage';
+import EditEventPage from './pages/coordinator/EditEventPage';
 import EventAttendeesPage from './pages/coordinator/EventAttendeesPage';
 import QRScannerPage from './pages/coordinator/QRScannerPage';
 
@@ -38,7 +39,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, role, loading } = useAuth();
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center text-slate-400">Loading campusEvents session...</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-stone-950 text-stone-400">Loading campusEvents session...</div>;
   }
 
   if (!isAuthenticated) {
@@ -63,7 +64,7 @@ const LayoutWrapper = () => {
     location.pathname.startsWith('/admin');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#090F20] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-stone-950 text-stone-100">
       <Navbar />
       <div className="flex-1 flex">
         {isDashboardRoute && <Sidebar />}
@@ -104,6 +105,11 @@ const LayoutWrapper = () => {
             <Route path="/coordinator/create-event" element={
               <ProtectedRoute allowedRoles={['coordinator', 'admin']}>
                 <CreateEventPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/coordinator/events/:id/edit" element={
+              <ProtectedRoute allowedRoles={['coordinator', 'admin']}>
+                <EditEventPage />
               </ProtectedRoute>
             } />
             <Route path="/coordinator/events/:eventId/attendees" element={

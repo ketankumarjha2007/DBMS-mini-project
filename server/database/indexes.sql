@@ -37,3 +37,8 @@ CREATE INDEX idx_notif_user_unread ON notifications(user_id, is_read);
 -- 6. Students USN and department
 CREATE INDEX idx_students_dept ON students(department);
 CREATE INDEX idx_students_sem ON students(semester);
+
+-- 7. Payments lookup
+CREATE INDEX idx_payments_user ON payments(user_id);
+CREATE INDEX idx_payments_event ON payments(event_id);
+CREATE INDEX idx_payments_status ON payments(status);

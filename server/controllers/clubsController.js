@@ -110,6 +110,15 @@ const updateClub = async (req, res, next) => {
     const { id } = req.params;
     const { club_name, club_code, description, category, lead_coordinator_id, established_year, status } = req.body;
 
+    const [existing] = await pool.query('SELECT id FROM clubs WHERE id = ?', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ success: false, message: 'Club not found.' });
+    }
+
+    if (status && !['active', 'inactive'].includes(status)) {
+      return res.status(400).json({ success: false, message: "Status must be 'active' or 'inactive'." });
+    }
+
     await pool.query(
       `UPDATE clubs SET
         club_name = COALESCE(?, club_name),
@@ -120,7 +129,16 @@ const updateClub = async (req, res, next) => {
         established_year = COALESCE(?, established_year),
         status = COALESCE(?, status)
        WHERE id = ?`,
-      [club_name, club_code, description, category, lead_coordinator_id, established_year, status, id]
+      [
+        club_name ?? null,
+        club_code ? club_code.toUpperCase() : null,
+        description ?? null,
+        category ?? null,
+        lead_coordinator_id ?? null,
+        established_year ?? null,
+        status ?? null,
+        id
+      ]
     );
 
     return res.status(200).json({ success: true, message: 'Club details updated.' });
@@ -134,6 +152,11 @@ const deleteClub = async (req, res, next) => {
   try {
     const { id } = req.params;
 
+    const [existing] = await pool.query('SELECT id, club_name FROM clubs WHERE id = ?', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ success: false, message: 'Club not found.' });
+    }
+
     const [events] = await pool.query('SELECT COUNT(*) AS count FROM events WHERE club_id = ?', [id]);
     if (events[0].count > 0) {
       return res.status(400).json({
@@ -143,7 +166,7 @@ const deleteClub = async (req, res, next) => {
     }
 
     await pool.query('DELETE FROM clubs WHERE id = ?', [id]);
-    return res.status(200).json({ success: true, message: 'Club removed successfully.' });
+    return res.status(200).json({ success: true, message: `Club "${existing[0].club_name}" deleted successfully.` });
   } catch (error) {
     next(error);
   }

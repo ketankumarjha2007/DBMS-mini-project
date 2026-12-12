@@ -3,11 +3,11 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '../../api/axios';
 
-const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
-const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const DISPLAY = "font-['Fraunces',Georgia,'Times_New_Roman',serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d8b46a]';
 
 const INPUT =
-  'w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 [color-scheme:dark] transition focus:border-[#6b70ff] focus:outline-none focus:ring-2 focus:ring-[#3338e6]/40';
+  'w-full rounded-xl border border-stone-800 bg-stone-900 px-3.5 py-2.5 text-sm text-stone-100 placeholder:text-stone-600 [color-scheme:dark] transition focus:border-[#d8b46a] focus:outline-none focus:ring-2 focus:ring-[#d8b46a]/30';
 const LABEL = 'mb-1.5 block text-[13px] font-semibold text-zinc-300';
 
 const to12h = (t) => {
@@ -88,27 +88,90 @@ const CreateEventPage = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const todayStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setError('');
     setSuccess('');
 
     if (!formData.club_id) {
       setError('Please select or register a club first.');
-      setLoading(false);
       return;
     }
 
-    const deadlineValue = formData.registration_deadline || `${formData.event_date} 09:00:00`;
+    if (!formData.title.trim() || !formData.description.trim()) {
+      setError('Event title and description are required.');
+      return;
+    }
+
+    if (!formData.event_date || formData.event_date < todayStr) {
+      setError('Event date cannot be in the past. Please choose today or a future date.');
+      return;
+    }
+
+    if (formData.event_date === todayStr && formData.start_time) {
+      const startDt = new Date(`${formData.event_date}T${formData.start_time}:00`);
+      if (startDt < new Date()) {
+        setError('Event start time cannot be in the past.');
+        return;
+      }
+    }
+
+    if (formData.end_time <= formData.start_time) {
+      setError('End time must be after start time.');
+      return;
+    }
+
+    const cap = parseInt(formData.max_capacity, 10);
+    if (Number.isNaN(cap) || cap < 1) {
+      setError('Seats available must be at least 1.');
+      return;
+    }
+
+    if (venue && cap > Number(venue.capacity)) {
+      setError(`Event capacity (${cap}) cannot exceed ${venue.venue_name}'s maximum capacity of ${venue.capacity} seats.`);
+      return;
+    }
+
+    if (parseFloat(formData.registration_fee || 0) < 0) {
+      setError('Entry fee cannot be negative.');
+      return;
+    }
+
+    const deadlineValue = formData.registration_deadline
+      ? formData.registration_deadline.replace('T', ' ').slice(0, 19)
+      : `${formData.event_date} 09:00:00`;
+
+    const deadlineDt = new Date(deadlineValue.replace(' ', 'T'));
+    const eventEndDt = new Date(`${formData.event_date}T${formData.end_time}:00`);
+    if (Number.isNaN(deadlineDt.getTime())) {
+      setError('Please enter a valid registration deadline.');
+      return;
+    }
+    if (deadlineDt < new Date()) {
+      setError('Registration deadline cannot be in the past.');
+      return;
+    }
+    if (deadlineDt > eventEndDt) {
+      setError('Registration deadline cannot be after the event ends.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const res = await api.post('/events', {
         ...formData,
+        title: formData.title.trim(),
+        description: formData.description.trim(),
         club_id: parseInt(formData.club_id, 10),
         category_id: parseInt(formData.category_id, 10),
         venue_id: parseInt(formData.venue_id, 10),
-        max_capacity: parseInt(formData.max_capacity, 10),
+        max_capacity: cap,
         registration_deadline: deadlineValue
       });
 
@@ -255,8 +318,8 @@ const CreateEventPage = () => {
                 <label htmlFor="venue_id" className={LABEL}>Campus venue</label>
                 <select id="venue_id" required name="venue_id" value={formData.venue_id} onChange={handleChange} className={INPUT}>
                   {venues.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.venue_name} (holds {v.capacity})
+                    <option key={v.id} value={v.id} disabled={v.is_available === 0 || v.is_available === false}>
+                      {v.venue_name} (holds {v.capacity}){v.is_available === 0 || v.is_available === false ? ' — Unavailable' : ''}
                     </option>
                   ))}
                 </select>
@@ -265,7 +328,7 @@ const CreateEventPage = () => {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label htmlFor="event_date" className={LABEL}>Date</label>
-                  <input id="event_date" type="date" required name="event_date" value={formData.event_date} onChange={handleChange} className={INPUT} />
+                  <input id="event_date" type="date" required min={todayStr} name="event_date" value={formData.event_date} onChange={handleChange} className={INPUT} />
                 </div>
                 <div>
                   <label htmlFor="start_time" className={LABEL}>Starts</label>
@@ -284,8 +347,20 @@ const CreateEventPage = () => {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="max_capacity" className={LABEL}>Seats available</label>
-                  <input id="max_capacity" type="number" required min={1} name="max_capacity" value={formData.max_capacity} onChange={handleChange} className={INPUT} />
+                  <label htmlFor="max_capacity" className={LABEL}>
+                    Seats available {venue ? `(max ${venue.capacity})` : ''}
+                  </label>
+                  <input
+                    id="max_capacity"
+                    type="number"
+                    required
+                    min={1}
+                    max={venue?.capacity || undefined}
+                    name="max_capacity"
+                    value={formData.max_capacity}
+                    onChange={handleChange}
+                    className={INPUT}
+                  />
                 </div>
                 <div>
                   <label htmlFor="registration_fee" className={LABEL}>Entry fee (₹)</label>
@@ -293,14 +368,16 @@ const CreateEventPage = () => {
                 </div>
                 <div>
                   <label htmlFor="registration_deadline" className={LABEL}>Register by</label>
-                  <input id="registration_deadline" type="datetime-local" name="registration_deadline" value={formData.registration_deadline} onChange={handleChange} className={INPUT} />
+                  <input id="registration_deadline" type="datetime-local" min={`${todayStr}T00:00`} name="registration_deadline" value={formData.registration_deadline} onChange={handleChange} className={INPUT} />
                 </div>
               </div>
 
               {overVenue && (
-                <p className="flex items-start gap-2 text-[13px] text-amber-300">
+                <p className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] text-rose-300">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>This venue holds {venue.capacity} people, which is fewer than the seats you've set.</span>
+                  <span>
+                    {venue.venue_name} only holds {venue.capacity} people. Reduce seats to {venue.capacity} or pick a larger venue before submitting.
+                  </span>
                 </p>
               )}
               <p className="text-[13px] text-zinc-500">
@@ -317,8 +394,8 @@ const CreateEventPage = () => {
               </Link>
               <button
                 type="submit"
-                disabled={loading || clubs.length === 0}
-                className={`rounded-xl bg-[#3338e6] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#4a4fff] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+                disabled={loading || clubs.length === 0 || overVenue}
+                className={`rounded-xl bg-[#d8b46a] px-6 py-3 text-sm font-bold text-[#1c1608] transition hover:bg-[#e6c67f] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
               >
                 {loading ? 'Submitting…' : 'Submit proposal'}
               </button>
@@ -331,64 +408,64 @@ const CreateEventPage = () => {
           <div className="sticky top-6">
             <p className="mb-3 text-[13px] text-zinc-400">This is how attendees will see your ticket</p>
 
-            <div className="overflow-hidden rounded-3xl shadow-[0_30px_70px_-40px_rgba(51,56,230,0.7)]">
-              <div className="flex flex-col gap-5 bg-[#3338e6] px-6 pb-7 pt-6 text-white">
+            <div className="overflow-hidden rounded-3xl border border-stone-800 shadow-[0_30px_70px_-40px_rgba(216,180,106,0.3)]">
+              <div className="flex flex-col gap-5 bg-[#1b1917] px-6 pb-7 pt-6 text-stone-100">
                 <div className="flex flex-wrap items-center gap-2.5">
                   {club && (
-                    <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+                    <span className="rounded-full border border-[#d8b46a]/30 bg-[#d8b46a]/15 px-3 py-1 text-xs font-semibold text-[#e6c67f]">
                       {club.club_name} ({club.club_code})
                     </span>
                   )}
-                  {category && <span className="text-[13px] text-white/75">{category.category_name}</span>}
+                  {category && <span className="text-[13px] text-stone-400">{category.category_name}</span>}
                 </div>
 
                 <h2
-                  className={`${DISPLAY} break-words text-3xl font-extrabold leading-[1.05] tracking-tighter [text-wrap:balance] ${
-                    formData.title ? '' : 'text-white/45'
+                  className={`${DISPLAY} break-words text-3xl font-semibold leading-[1.05] tracking-tight [text-wrap:balance] ${
+                    formData.title ? '' : 'text-stone-500'
                   }`}
                 >
                   {formData.title || 'Untitled event'}
                 </h2>
 
-                <dl className="space-y-3 border-t border-white/30 pt-4 text-sm">
+                <dl className="space-y-3 border-t border-stone-800 pt-4 text-sm">
                   {prettyDate(formData.event_date) && (
                     <div>
-                      <dt className="text-xs text-white/65">Date</dt>
+                      <dt className="text-xs text-stone-400">Date</dt>
                       <dd className="font-semibold">{prettyDate(formData.event_date)}</dd>
                     </div>
                   )}
                   {timeText && (
                     <div>
-                      <dt className="text-xs text-white/65">Time</dt>
+                      <dt className="text-xs text-stone-400">Time</dt>
                       <dd className="font-semibold">{timeText}</dd>
                     </div>
                   )}
                   {venue && (
                     <div>
-                      <dt className="text-xs text-white/65">Venue</dt>
+                      <dt className="text-xs text-stone-400">Venue</dt>
                       <dd className="font-semibold">
                         {venue.venue_name}
-                        {venue.building && <span className="block text-[13px] font-normal text-white/75">{venue.building}</span>}
+                        {venue.building && <span className="block text-[13px] font-normal text-stone-400">{venue.building}</span>}
                       </dd>
                     </div>
                   )}
                 </dl>
               </div>
 
-              <div className="relative border-t-2 border-dashed border-[#14152e]/30 bg-[#eceaff] px-6 pb-6 pt-7 text-[#14152e]">
+              <div className="relative border-t-2 border-dashed border-[#1c1608]/25 bg-[#d8b46a] px-6 pb-6 pt-7 text-[#1c1608]">
                 <span aria-hidden="true" className={`${notch} -left-3.5 -top-[15px]`} />
                 <span aria-hidden="true" className={`${notch} -right-3.5 -top-[15px]`} />
 
                 <div className="flex items-end justify-between gap-4">
                   <div>
-                    <span className="text-xs font-semibold text-[#14152e]/60">Entry</span>
-                    <strong className={`${DISPLAY} block text-3xl font-extrabold leading-none tracking-tight`}>
+                    <span className="text-xs font-semibold text-[#1c1608]/70">Entry</span>
+                    <strong className={`${DISPLAY} block text-3xl font-semibold leading-none tracking-tight`}>
                       {fee > 0 ? `₹${formData.registration_fee}` : 'Free'}
                     </strong>
                   </div>
                   <div className="text-right">
-                    <span className="text-xs font-semibold text-[#14152e]/60">Seats</span>
-                    <strong className={`${DISPLAY} block text-3xl font-extrabold leading-none tracking-tight`}>
+                    <span className="text-xs font-semibold text-[#1c1608]/70">Seats</span>
+                    <strong className={`${DISPLAY} block text-3xl font-semibold leading-none tracking-tight`}>
                       {formData.max_capacity || 0}
                     </strong>
                   </div>

@@ -5,7 +5,7 @@ import api from '../api/axios';
 import { formatFullDate } from '../utils/dateUtils';
 
 // Same order as the events page, so each club keeps its colour across the site.
-const CLUB_COLORS = ['#ffb454', '#7cc4ff', '#ff8fa3', '#8fe0b0', '#c3a6ff', '#f2e27a', '#6fe0e0', '#ff9d73'];
+const CLUB_COLORS = ['#d8b46a', '#e6c67f', '#e8937c', '#a9c48a', '#f6ecd5', '#b8924a', '#fb923c', '#d6d3d1'];
 
 const LIFECYCLE = [
   { title: 'Propose', text: 'A coordinator drafts the event and picks a venue. Clashing bookings are blocked.' },

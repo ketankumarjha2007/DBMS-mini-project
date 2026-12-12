@@ -13,7 +13,7 @@ async function generateQRCode(text) {
       margin: 1,
       width: 300,
       color: {
-        dark: '#090F20',
+        dark: '#0c0a09',
         light: '#FFFFFF'
       }
     });

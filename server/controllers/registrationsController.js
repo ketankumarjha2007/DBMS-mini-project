@@ -19,6 +19,22 @@ const registerForEvent = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Event ID is required.' });
     }
 
+    // Reject paid events on the free-registration route
+    const [eventRows] = await pool.query(
+      'SELECT id, registration_fee FROM events WHERE id = ?',
+      [event_id]
+    );
+    if (eventRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Requested event does not exist.' });
+    }
+    if (parseFloat(eventRows[0].registration_fee) > 0) {
+      return res.status(402).json({
+        success: false,
+        code: 'ERR_PAYMENT_REQUIRED',
+        message: 'This is a paid event. Please complete the Razorpay payment to register.'
+      });
+    }
+
     // Generate unique cryptographic token for QR pass
     const rawToken = `PASS-${event_id}-${studentId}-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
     
@@ -42,7 +58,7 @@ const registerForEvent = async (req, res, next) => {
       let httpStatus = 400;
       if (errCode === 'ERR_DUPLICATE_REGISTRATION') httpStatus = 409;
       if (errCode === 'ERR_CAPACITY_FULL') httpStatus = 422;
-      if (errCode === 'ERR_DEADLINE_EXCEEDED') httpStatus = 410;
+      if (errCode === 'ERR_DEADLINE_EXCEEDED' || errCode === 'ERR_EVENT_CANCELLED') httpStatus = 410;
       if (errCode === 'ERR_EVENT_NOT_APPROVED') httpStatus = 403;
 
       return res.status(httpStatus).json({

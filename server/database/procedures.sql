@@ -66,12 +66,28 @@ proc_label: BEGIN
         LEAVE proc_label;
     END IF;
 
-    -- Step 3: Validate approval status
+    -- Step 3: Validate approval status and event lifecycle status
     IF v_approval_status != 'approved' THEN
         ROLLBACK;
         SET p_registration_id = NULL;
         SET p_status_code = 'ERR_EVENT_NOT_APPROVED';
         SET p_message = 'Cannot register: This event has not been approved by college administration.';
+        LEAVE proc_label;
+    END IF;
+
+    IF v_event_status = 'cancelled' THEN
+        ROLLBACK;
+        SET p_registration_id = NULL;
+        SET p_status_code = 'ERR_EVENT_CANCELLED';
+        SET p_message = 'Cannot register: This event has been cancelled.';
+        LEAVE proc_label;
+    END IF;
+
+    IF v_event_status IN ('completed', 'registration_closed') THEN
+        ROLLBACK;
+        SET p_registration_id = NULL;
+        SET p_status_code = 'ERR_REGISTRATION_CLOSED';
+        SET p_message = 'Registration is closed for this event.';
         LEAVE proc_label;
     END IF;
 

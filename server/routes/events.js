@@ -17,6 +17,7 @@ router.get('/:id', optionalAuth, eventsController.getEventById);
 // Protected routes
 router.post('/', authenticate, authorize(['admin', 'coordinator']), eventsController.createEvent);
 router.put('/:id', authenticate, authorize(['admin', 'coordinator']), eventsController.updateEvent);
+router.patch('/:id/cancel', authenticate, authorize(['admin', 'coordinator']), eventsController.cancelEvent);
 router.delete('/:id', authenticate, authorize(['admin', 'coordinator']), eventsController.deleteEvent);
 
 // Admin moderation

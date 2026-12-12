@@ -15,6 +15,7 @@ USE campusevents_db;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Drop tables in reverse dependency order if recreating
+DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS audit_logs;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS certificates;
@@ -252,4 +253,30 @@ CREATE TABLE audit_logs (
     ip_address VARCHAR(45) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================================
+-- 13. PAYMENTS TABLE
+-- Razorpay payment transaction ledger for paid event registrations
+-- ============================================================================
+CREATE TABLE payments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    student_id INT NOT NULL,
+    event_id INT NOT NULL,
+    registration_id INT DEFAULT NULL,
+    razorpay_order_id VARCHAR(64) NOT NULL UNIQUE,
+    razorpay_payment_id VARCHAR(64) DEFAULT NULL UNIQUE,
+    razorpay_signature VARCHAR(128) DEFAULT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    currency CHAR(3) NOT NULL DEFAULT 'INR',
+    status ENUM('created', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'created',
+    failure_reason VARCHAR(255) DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_payments_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_payments_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_payments_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_payments_registration FOREIGN KEY (registration_id) REFERENCES registrations(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_payment_amount CHECK (amount > 0)
 ) ENGINE=InnoDB;

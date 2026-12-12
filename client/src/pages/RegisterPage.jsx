@@ -13,7 +13,7 @@ const ROLES = {
   },
   coordinator: {
     label: 'Club coordinator',
-    color: '#7cc4ff',
+    color: '#d8b46a',
     headline: ['Run your', 'club’s events.'],
     points: ['Propose events and track seats', 'Scan QR passes at the door', 'Mark attendance manually if needed', 'Issue certificates in one click'],
   },

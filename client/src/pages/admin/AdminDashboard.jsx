@@ -10,13 +10,13 @@ import {
 } from 'recharts';
 import api from '../../api/axios';
 
-const DISPLAY = "font-['Bricolage_Grotesque',ui-sans-serif,system-ui,sans-serif]";
-const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const DISPLAY = "font-['Fraunces',Georgia,'Times_New_Roman',serif]";
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d8b46a]';
 
-// One palette shared with the rest of the app: ultramarine, signal yellow, mint, rose and friends
+// Warm gold, sage, terracotta and sand palette
 const CATEGORY_COLORS = [
-  '#6b70ff', '#ffc93c', '#5fe3a1', '#ff6f86',
-  '#b8bbff', '#38bdf8', '#fb923c', '#c084fc'
+  '#d8b46a', '#e6c67f', '#a9c48a', '#e8937c',
+  '#f6ecd5', '#b8924a', '#fb923c', '#d6d3d1'
 ];
 
 const CARD = 'min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-7';
@@ -142,13 +142,13 @@ const AdminDashboard = () => {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <section className="rounded-3xl bg-[#3338e6] px-6 pb-7 pt-7 text-white shadow-[0_40px_80px_-45px_rgba(51,56,230,0.7)] sm:px-9 sm:pt-9">
+      <section className="rounded-3xl border border-stone-800 bg-[#1b1917] px-5 pb-7 pt-7 text-stone-100 shadow-[0_32px_70px_-45px_rgba(216,180,106,0.3)] sm:px-9 sm:pt-9">
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
           <div className="min-w-0">
-            <h1 className={`${DISPLAY} text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl`}>
+            <h1 className={`${DISPLAY} text-3xl font-semibold leading-none tracking-tight sm:text-5xl`}>
               Campus overview
             </h1>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-white/75">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-stone-400">
               Registrations, attendance and club activity across campus.
             </p>
           </div>
@@ -157,7 +157,7 @@ const AdminDashboard = () => {
             <button
               type="button"
               onClick={fetchAnalytics}
-              className={`inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/25 ${FOCUS}`}
+              className={`inline-flex items-center gap-2 rounded-xl border border-stone-700 bg-stone-900 px-4 py-2.5 text-sm font-semibold text-stone-200 transition hover:border-[#d8b46a] hover:text-[#d8b46a] ${FOCUS}`}
             >
               <RefreshCw className="h-4 w-4" />
               <span>Refresh</span>
@@ -165,7 +165,7 @@ const AdminDashboard = () => {
             {pending > 0 && (
               <Link
                 to="/admin/approvals"
-                className={`inline-flex items-center gap-2 rounded-xl bg-[#ffc93c] px-4 py-2.5 text-sm font-bold text-[#14152e] transition hover:bg-[#ffd666] ${FOCUS}`}
+                className={`inline-flex items-center gap-2 rounded-xl bg-[#d8b46a] px-4 py-2.5 text-sm font-bold text-[#1c1608] transition hover:bg-[#e6c67f] ${FOCUS}`}
               >
                 <AlertCircle className="h-4 w-4" />
                 <span>
@@ -224,11 +224,11 @@ const AdminDashboard = () => {
                       type="monotone"
                       dataKey="total_registrations"
                       name="Registrations"
-                      stroke="#8a8eff"
+                      stroke="#e6c67f"
                       strokeWidth={2.5}
-                      fill="#6b70ff"
-                      fillOpacity={0.18}
-                      dot={{ r: 3, fill: '#8a8eff', strokeWidth: 0 }}
+                      fill="#d8b46a"
+                      fillOpacity={0.22}
+                      dot={{ r: 3, fill: '#e6c67f', strokeWidth: 0 }}
                       activeDot={{ r: 5 }}
                     />
                   </AreaChart>
@@ -277,8 +277,8 @@ const AdminDashboard = () => {
       <section className={CARD}>
         <SectionHeader title="Club participation" subtitle="Registrations compared with students who actually attended">
           <div className="flex flex-wrap gap-4">
-            <LegendDot color="#6b70ff" label="Registrations" />
-            <LegendDot color="#5fe3a1" label="Attended" />
+            <LegendDot color="#d8b46a" label="Registrations" />
+            <LegendDot color="#a9c48a" label="Attended" />
           </div>
         </SectionHeader>
 
@@ -300,8 +300,8 @@ const AdminDashboard = () => {
                   />
                   <YAxis width={44} allowDecimals={false} {...AXIS_PROPS} />
                   <Tooltip {...TOOLTIP_PROPS} cursor={{ fill: '#27272a', opacity: 0.5 }} />
-                  <Bar dataKey="registrations_count" fill="#6b70ff" radius={[4, 4, 0, 0]} maxBarSize={36} name="Registrations" />
-                  <Bar dataKey="attendees_count" fill="#5fe3a1" radius={[4, 4, 0, 0]} maxBarSize={36} name="Attended" />
+                  <Bar dataKey="registrations_count" fill="#d8b46a" radius={[4, 4, 0, 0]} maxBarSize={36} name="Registrations" />
+                  <Bar dataKey="attendees_count" fill="#a9c48a" radius={[4, 4, 0, 0]} maxBarSize={36} name="Attended" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
